@@ -1,6 +1,6 @@
 // Re-Exports
 pub use self::adf_test::{ADFType, ADFResult, adf};
-pub use self::t_test::{TTestResult, TTestTwoSampleCase, t_test_two_sample, t_test_lr};
+pub use self::t_test::{TTestResult, TTestTwoSampleCase, t_test_one_sample, t_test_two_sample, t_test_lr};
 pub use self::f_test::{nested_f_statistic, FTestResult, f_test_anova};
 pub use self::granger_causality::{
     GrangerCausalityTestType, GrangerCausalityRejectReason, GrangerCausalityResult, GrangerCausalitySettings,

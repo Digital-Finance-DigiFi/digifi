@@ -138,6 +138,49 @@ impl Display for TTestTwoSampleCase {
 }
 
 
+/// One sample t-test. It is used to test whether the mean of the sample has a value specified in the null hypothesis.
+/// 
+/// # Input
+/// - `sample`: Sample from the population
+/// - `cl`: Confidence level that should be used for the hypothesis test (Note: if `None` is provided, then defaults to the `ConfidenceLevel` deafult value)
+/// - `h0`: Null hypothesis for the value of the mean
+/// 
+/// # Output
+/// - t-test result with additional information about the test
+/// 
+/// # Links
+/// - Wikipedia: <https://en.wikipedia.org/wiki/Student%27s_t-test#One-sample_t-test>
+/// - Original Source: N/A
+/// 
+/// # Examples
+pub fn t_test_one_sample(sample: &Array1<f64>, cl: Option<ConfidenceLevel>, h0: f64)->  Result<TTestResult, DigiFiError>{
+    let error_title: String = String::from("T-test (Two Sample)");
+    
+    // Compute t-statistic and degrees of freedom
+    let sample_len: f64 = sample.len() as f64;
+    let dof: f64 = sample_len - 1.0;
+    let mean: f64 = sample.mean().ok_or(DigiFiError::MeanCalculation { title: error_title.clone(), series: "series".to_owned(), })?;
+    let unbiased_var: f64 = sample.var(1.0);
+    let p_cl: f64 = cl.unwrap_or_default().get_p();
+    let mut t_test_result: TTestResult = TTestResult { reject_h0: false, t_score: f64::NAN, dof, p_value: f64::NAN, p_cl, };
+    let t_score: f64 = (mean - h0) / (unbiased_var / sample_len.sqrt());
+    // Exception case with unbiased variance 0.0
+    if unbiased_var == 0.0 {
+        if mean == h0 {
+            t_test_result.reject_h0 = false;
+        }
+        return Ok(t_test_result);
+    }
+    // Obtain confidence interval value
+    let p_value: f64 = StudentsTDistribution::build(dof)?.cdf(t_score)?;
+    let reject_h0: bool = if p_value < p_cl { true } else { false };
+    t_test_result.reject_h0 = reject_h0;
+    t_test_result.t_score = t_score;
+    t_test_result.p_value = p_value;
+    Ok(t_test_result)
+}
+
+
 /// Two sample t-test. It is used to test whether two samples have an equal mean. The null hypothesis is that the populations of both samples have equal mean.
 /// 
 /// # Input
@@ -149,7 +192,7 @@ impl Display for TTestTwoSampleCase {
 /// - t-test result with additional information about the test
 /// 
 /// # Links
-/// - Wikipedia: <https://en.wikipedia.org/wiki/Student's_t-test#Slope_of_a_regression_line>
+/// - Wikipedia: <https://en.wikipedia.org/wiki/Student%27s_t-test#Two-sample_t-tests>
 /// - Original Source: N/A
 /// 
 /// # Examples
@@ -210,9 +253,9 @@ pub fn t_test_two_sample(sample_1: &Array1<f64>, sample_2: &Array1<f64>, cl: Opt
         },
     };
     // Obtain confidence interval value
-    let p_value: f64 = 1.0 - StudentsTDistribution::build(dof)?.cdf(t_score)?;
-    let p_cl: f64 = 1.0 - cl.unwrap_or_default().get_p();
-    let reject_h0: bool = if p_cl < p_value { true } else { false };
+    let p_value: f64 = StudentsTDistribution::build(dof)?.cdf(t_score)?;
+    let p_cl: f64 = cl.unwrap_or_default().get_p();
+    let reject_h0: bool = if p_value < p_cl { true } else { false };
     Ok(TTestResult { reject_h0, t_score, dof, p_value, p_cl })
 }
 
@@ -233,7 +276,7 @@ pub fn t_test_two_sample(sample_1: &Array1<f64>, sample_2: &Array1<f64>, cl: Opt
 /// - t-test result with additional information about the test
 /// 
 /// # Links
-/// - Wikipedia: <https://en.wikipedia.org/wiki/Student's_t-test#Slope_of_a_regression_line>
+/// - Wikipedia: <https://en.wikipedia.org/wiki/Student%27s_t-test#Slope_of_a_regression_line>
 /// - Original Source: N/A
 /// 
 /// # Examples
@@ -299,6 +342,22 @@ pub fn t_test_lr(beta: f64, beta_0: Option<f64>, y: &Array1<f64>, y_prediction: 
 
 #[cfg(test)]
 mod tests {
+    #[cfg(all(test, feature = "sample_data"))]
+    #[test]
+    fn unit_test_t_test_one_sample() -> () {
+        use ndarray::Array1;
+        use crate::utilities::sample_data::SampleData;
+        use crate::statistics::stat_tests::{ConfidenceLevel, TTestResult, t_test_one_sample};
+        let sample: SampleData = SampleData::Portfolio; 
+        let (_, mut sample_data) = sample.load_sample_data();
+        let jpm: Array1<f64> = sample_data.remove("JPM").unwrap();
+        // Produce a null hypothesis
+        let h0: f64 = jpm.mean().unwrap();
+        // Check whether test concludes that the mean of jpm is statistically equivalent to itself
+        let test_result: TTestResult = t_test_one_sample(&jpm, Some(ConfidenceLevel::Five), h0).unwrap();
+        assert_eq!(test_result.reject_h0, false);
+    }
+
     #[cfg(all(test, feature = "sample_data"))]
     #[test]
     fn unit_test_t_test_two_sample() -> () {

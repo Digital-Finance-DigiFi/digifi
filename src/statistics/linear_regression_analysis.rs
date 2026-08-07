@@ -105,7 +105,7 @@ impl Display for LinearRegressionFeatureResult {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 /// The data resulting from linear regression analysis.
 pub struct LinearRegressionResult {
-    /// Trained values of the linear regression moel (in the same order as the features that were input into the model)
+    /// Trained values of the linear regression model (in the same order as the features that were input into the model)
     pub all_coefficients: Array1<f64>,
     /// Intercept of the linear regression model
     pub intercept: Option<f64>,

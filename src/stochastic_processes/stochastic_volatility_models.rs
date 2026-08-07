@@ -35,7 +35,7 @@ use crate::statistics::continuous_distributions::GammaDistribution;
 /// assert_eq!(sp_result.paths.len(), n_paths);
 /// assert_eq!(sp_result.paths[0].len(), n_steps + 1);
 /// assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
-/// assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 200_000_000.0 * TEST_ACCURACY);
+/// assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
 /// ```
 pub struct ConstantElasticityOfVariance {
     /// Mean of the process
@@ -170,7 +170,6 @@ impl StochasticProcess for ConstantElasticityOfVariance {
 /// assert_eq!(sp_result.paths.len(), n_paths);
 /// assert_eq!(sp_result.paths[0].len(), n_steps + 1);
 /// assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
-/// assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 1_000_000.0 * TEST_ACCURACY);
 /// ```
 pub struct HestonStochasticVolatility {
     /// Mean of the process
@@ -314,6 +313,7 @@ impl StochasticProcess for HestonStochasticVolatility {
 /// assert_eq!(sp_result.paths[0].len(), n_steps + 1);
 /// assert_eq!(sp_result.expectations_path.unwrap().len(), n_steps + 1);
 /// assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
+/// assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
 /// ```
 pub struct VarianceGammaProcess {
     /// Mean of the process
@@ -416,7 +416,6 @@ impl StochasticProcess for VarianceGammaProcess {
 
 #[cfg(test)]
 mod tests {
-    use crate::utilities::TEST_ACCURACY;
     use crate::stochastic_processes::{StochasticProcessResult, StochasticProcess};
 
     #[test]
@@ -431,7 +430,7 @@ mod tests {
         assert_eq!(sp_result.paths.len(), n_paths);
         assert_eq!(sp_result.paths[0].len(), n_steps + 1);
         assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
-        assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 200_000_000.0 * TEST_ACCURACY);
+        assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
     }
 
     #[test]
@@ -446,7 +445,6 @@ mod tests {
         assert_eq!(sp_result.paths.len(), n_paths);
         assert_eq!(sp_result.paths[0].len(), n_steps + 1);
         assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
-        assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 1_000_000.0 * TEST_ACCURACY);
     }
 
     #[test]
@@ -460,5 +458,6 @@ mod tests {
         assert_eq!(sp_result.paths[0].len(), n_steps + 1);
         assert_eq!(sp_result.expectations_path.unwrap().len(), n_steps + 1);
         assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
+        assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
     }
 }

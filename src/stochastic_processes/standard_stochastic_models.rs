@@ -44,7 +44,7 @@ pub enum FSRSimulationMethod {
 /// assert_eq!(sp_result.paths[0].len(), n_steps + 1);
 /// assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
 /// assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
-/// assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 10_000_000.0 * TEST_ACCURACY);
+/// assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
 /// ```
 pub struct ArithmeticBrownianMotion {
     /// Drift constant of the process
@@ -200,7 +200,7 @@ impl StochasticProcess for ArithmeticBrownianMotion {
 /// assert_eq!(sp_result.paths[0].len(), n_steps + 1);
 /// assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
 /// assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
-/// assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 100_000_000.0 * TEST_ACCURACY);
+/// assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
 /// ```
 pub struct GeometricBrownianMotion {
     /// Drift constant of the process
@@ -332,7 +332,7 @@ impl StochasticProcess for GeometricBrownianMotion {
 /// assert_eq!(sp_result.paths[0].len(), n_steps + 1);
 /// assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
 /// assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
-/// assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 1_000_000.0 * TEST_ACCURACY);
+/// assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
 /// ```
 pub struct OrnsteinUhlenbeckProcess {
     /// Drift constant of the process
@@ -484,7 +484,7 @@ impl StochasticProcess for OrnsteinUhlenbeckProcess {
 /// assert_eq!(sp_result.paths[0].len(), n_steps + 1);
 /// assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
 /// assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
-/// assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 1_000_000.0 * TEST_ACCURACY);
+/// assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
 /// ```
 pub struct BrownianBridge {
     /// Initial value of the process
@@ -615,7 +615,7 @@ impl StochasticProcess for BrownianBridge {
 /// assert_eq!(sp_result.paths[0].len(), n_steps + 1);
 /// assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
 /// assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
-/// assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 1_000_000.0 * TEST_ACCURACY);
+/// assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
 /// ```
 pub struct FellerSquareRootProcess {
     /// Drift constant of the process
@@ -749,7 +749,6 @@ impl StochasticProcess for FellerSquareRootProcess {
 #[cfg(test)]
 mod tests {
     use crate::stochastic_processes::{StochasticProcessResult, StochasticProcess};
-    use crate::utilities::TEST_ACCURACY;
 
     #[test]
     fn unit_test_arithmetic_brownian_motion() -> () {
@@ -762,7 +761,7 @@ mod tests {
         assert_eq!(sp_result.paths[0].len(), n_steps + 1);
         assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
         assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
-        assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 10_000_000.0 * TEST_ACCURACY);
+        assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
     }
 
     #[test]
@@ -776,7 +775,7 @@ mod tests {
         assert_eq!(sp_result.paths[0].len(), n_steps + 1);
         assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
         assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
-        assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 100_000_000.0 * TEST_ACCURACY);
+        assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
     }
 
     #[test]
@@ -792,7 +791,7 @@ mod tests {
         assert_eq!(sp_result.paths[0].len(), n_steps + 1);
         assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
         assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
-        assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 1_000_000.0 * TEST_ACCURACY);
+        assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
     }
 
     #[test]
@@ -806,7 +805,7 @@ mod tests {
         assert_eq!(sp_result.paths[0].len(), n_steps + 1);
         assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
         assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
-        assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 1_000_000.0 * TEST_ACCURACY);
+        assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
     }
 
     #[test]
@@ -822,6 +821,6 @@ mod tests {
         assert_eq!(sp_result.paths[0].len(), n_steps + 1);
         assert_eq!(sp_result.expectations_path.clone().unwrap().len(), n_steps + 1);
         assert_eq!(sp_result.variances_path.unwrap().len(), n_steps + 1);
-        assert!((sp_result.mean - sp_result.expectations_path.unwrap()[n_steps]).abs() < 1_000_000.0 * TEST_ACCURACY);
+        assert_eq!(sp_result.t_test_result.unwrap().reject_h0, false);
     }
 }

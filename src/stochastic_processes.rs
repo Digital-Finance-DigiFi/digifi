@@ -23,7 +23,7 @@ use serde::{Serialize, Deserialize};
 #[cfg(feature = "plotly")]
 use plotly::{Plot, Trace, Layout, Scatter, layout::Axis};
 use crate::error::DigiFiError;
-use crate::statistics::{skewness, kurtosis};
+use crate::statistics::{skewness, kurtosis, stat_tests::{ConfidenceLevel, TTestResult, t_test_one_sample}};
 #[cfg(feature = "plotly")]
 use crate::utilities::compare_len;
 
@@ -48,6 +48,9 @@ pub struct StochasticProcessResult {
     pub skewness: f64,
     /// Kurtosis of paths' values at the final time step
     pub kurtosis: f64,
+    /// Result of the t-test that test if the mean of the of paths' values at the final time step
+    /// lines up with the final value of the expected path at `1%` confidence level
+    pub t_test_result: Option<TTestResult>,
 }
 
 
@@ -84,6 +87,16 @@ pub trait StochasticProcess {
         } );
         let final_steps: Array1<f64> = Array1::from_vec(final_steps);
         let std: f64 = final_steps.std(0.0);
+        let expectations_path: Option<Array1<f64>> = self.get_expectations();
+        let mut t_test_result: Option<TTestResult> = None;
+        if let Some(exp) = &expectations_path {
+            match exp.last() {
+                Some(exp) if !exp.is_nan() => {
+                    t_test_result = Some(t_test_one_sample(&final_steps, Some(ConfidenceLevel::One), *exp)?);
+                },
+                _ => (),
+            }
+        };
         Ok(StochasticProcessResult {
             paths,
             expectations_path: self.get_expectations(),
@@ -93,6 +106,7 @@ pub trait StochasticProcess {
             variance: std.powi(2),
             skewness: skewness(&final_steps)?,
             kurtosis: kurtosis(&final_steps)?,
+            t_test_result
         })
     }
 }

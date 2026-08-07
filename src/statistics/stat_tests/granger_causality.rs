@@ -668,7 +668,7 @@ mod tests {
         let risk_premium: Array1<f64> = sample_data.remove("Stock Returns").unwrap();
         // Granger causalityy test
         let settings: GrangerCausalitySettings = GrangerCausalitySettings {
-            pac_max_lag: Some(20), pac_ci: Some(0.90), x_max_lag: None,
+            pac_max_lag: Some(20), pac_cl: Some(0.90), x_max_lag: None,
             t_test_cl: None, f_test_cl: None,
             return_nested_result: true, return_parent_result: true,
         };

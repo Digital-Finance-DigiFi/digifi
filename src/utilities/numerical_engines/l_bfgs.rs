@@ -78,17 +78,20 @@ impl LBFGS {
         loop {
             let dir: Array1<f64> = self.quasi_update(&g, &hist);
             let a: f64 = {
-                let func = |a: f64| -> Result<f64, DigiFiError> {
+                let f = |a: f64| -> Result<f64, DigiFiError> {
                     nfeval += 1;
                     func.call(&(&x + &(a * &dir)))
                 };
-                GoldenRatio::default().minimise_bracket(&mut func.into(), -self.max_step, 0.0)?
+                GoldenRatio::default().minimise_bracket(&mut f.into(), -self.max_step, 0.0)?
             };
             let x_new: Array1<f64> = &x + &(a * &dir);
-            let g_new: Array1<f64> = Array1::from_vec(func.gradient(&x_new)?.0);
+            let (current_gradient, _current_value) = func.gradient(&x_new)?;
+            let g_new: Array1<f64> = Array1::from_vec(current_gradient);
             let s: Array1<f64> = &x_new - &x;
             let y: Array1<f64> = &g_new - &g;
             let r: f64 = 1.0_f64 / s.dot(&y);
+            // Update the values per iteration
+            func.update_values_per_iter();
             if self.finished(r, iterations, nfeval, &g_new) {
                 break;
             }
@@ -148,7 +151,7 @@ impl<F: FnMut(&Array1<f64>) -> Result<f64, DigiFiError>> VectorNumericalMinimise
         let argmin: Array1<f64> = self.minimise_wrapper(&mut func, x_0)?;
         let min_value: f64 = func.quick_call(&argmin)?;
         let runtime: f64 = <LBFGS as VectorNumericalMinimiser<F>>::time_end(&self, start);
-        Ok(self.minimisation_result(func, argmin, min_value, runtime))
+        Ok(NumericalOptimisationResult::new_from_vec(func, argmin, min_value, runtime))
     }
 }
 

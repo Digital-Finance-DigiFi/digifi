@@ -810,6 +810,28 @@ pub fn cash_flow_to_debt(operating_cash_flow: f64, total_debt: f64) -> f64 {
 }
 
 
+/// Operating cash flow ratio is a measure of how readily current liabilities are covered by the cash flows generated from a company's operations.
+/// 
+/// OCFR = Operating Cash Flow / Current Liabilities
+/// 
+/// # Input
+/// - `operating_cash_flow`: Cash generated from core business activities
+/// - `current_liabilities`: Liabilities of a business that are expected to be settled in cash within one fiscal year or
+/// 
+/// # Output
+/// - Operating cash flow ratio
+/// 
+/// # LaTeX Formula
+/// - \\textit{OCFR} = \\frac{\\textit{Operating Cash Flow}}{\\textit{Current Liabilities}}
+/// 
+/// # Links
+/// - Wikipedia: N/A
+/// - Original Source: <https://www.investopedia.com/terms/o/ocfratio.asp>
+pub fn operating_cash_flow_ratio(operating_cash_flow: f64, current_liabilities: f64) -> f64 {
+    operating_cash_flow / current_liabilities
+}
+
+
 /// Discounting cash flow model that is solved for the price at the horizon (i.e., the price of the stock at a certain horizon
 /// after dividends up until that horizon have been issued).
 /// 

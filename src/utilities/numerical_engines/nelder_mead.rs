@@ -3,7 +3,9 @@ use ndarray::{Array, Array1, Array2, s};
 #[cfg(feature = "serde")]
 use serde::{Serialize, Deserialize};
 use crate::error::{DigiFiError, ErrorTitle};
-use crate::utilities::numerical_engines::{VectorFunctionWrapper, VectorNumericalMinimiser, NumericalOptimisationResult};
+use crate::utilities::{
+    numerical_engines::{VectorFunctionWrapper, VectorNumericalMinimiser, NumericalOptimisationResult},
+};
 
 
 type Simplex = Vec<(f64, Array1<f64>)>;
@@ -87,16 +89,19 @@ impl NelderMead {
         let (alpha, beta, gamma, delta) = self.initialize_parameters(n);
         let mut iterations: u64 = 1;
         while !self.finished(&simplex, iterations, self.max_iterations, func.num, self.max_fun_calls) {
+            // Update the values per iteration (Update happens using the value from the previous iteration,
+            // for the first iteration uses the value of the funcion call made during the simplex construction)
+            func.update_values_per_iter();
             let f_n1: f64 = simplex[n-1].0;
             let f_n: f64 = simplex[n-2].0;
             let f_0: f64 = simplex[0].0;
             let reflected: Array1<f64> = &centroid + &(alpha * &(&centroid - &simplex[n-1].1));
             let f_reflected: f64 = func.call(&reflected)?;
             if f_reflected < f_n && f_reflected > f_0 {
-                // Try reflecting the worst point through the centroid.
+                // Try reflecting the worst point through the centroid
                 self.lean_update(&mut simplex, &mut centroid, reflected, f_reflected);
             } else if f_reflected < f_0 {
-                // Try expanding beyond the centroid.
+                // Try expanding beyond the centroid
                 let expanded: Array1<f64> = &centroid + &(beta * &(&reflected - &centroid));
                 let f_expanded: f64 = func.call(&expanded)?;
                 if f_expanded < f_reflected {
@@ -105,28 +110,30 @@ impl NelderMead {
                     self.lean_update(&mut simplex, &mut centroid, reflected, f_reflected);
                 }
             } else if f_reflected < f_n1 && f_reflected >= f_n {
-                // Try a contraction outwards.
+                // Try a contraction outwards
                 let contracted: Array1<f64> = &centroid + &(gamma * (&centroid - &simplex[n-1].1));
                 let f_contracted: f64 = func.call(&contracted)?;
                 if f_contracted < f_reflected {
                     self.lean_update(&mut simplex, &mut centroid, contracted, f_contracted);
                 } else {
-                    // Shrink.
+                    // Shrink
                     self.shrink(&mut simplex, func, delta, &mut centroid)?;
                 }
             } else {
-                // Try a contraction inwards.
+                // Try a contraction inwards
                 let contracted: Array1<f64> = &centroid - &(gamma * (&centroid - &simplex[n-1].1));
                 let f_contracted: f64 = func.call(&contracted)?;
                 if f_contracted < f_reflected {
                     self.lean_update(&mut simplex, &mut centroid, contracted, f_contracted);
                 } else {
-                    // Shrink.
+                    // Shrink
                     self.shrink(&mut simplex, func, delta, &mut centroid)?;
                 }
             }
             iterations += 1;
         }
+        // Update the values per iteration (Updates the value for the final iteration)
+        func.update_values_per_iter();
         Ok(simplex.remove(0).1)
     }
 
@@ -223,13 +230,13 @@ impl<F: FnMut(&Array1<f64>) -> Result<f64, DigiFiError>> VectorNumericalMinimise
     fn minimise(&self, mut func: VectorFunctionWrapper<F>, x_0: Array1<f64>) -> Result<NumericalOptimisationResult, DigiFiError> {
         let start: Instant = <NelderMead as VectorNumericalMinimiser<F>>::time_start(&self);
         let n: usize = x_0.len();
-        let mut init_simplex: Array2<f64> = Array2::default((n+1, n));
+        let mut init_simplex: Array2<f64> = Array2::default((n + 1, n));
         init_simplex.slice_mut(s![0, ..]).assign(&x_0);
         init_simplex.slice_mut(s![1.., ..]).assign(&(Array::eye(n) * self.eps + &x_0 * (1.0 - self.eps)));
         let argmin: Array1<f64> = self.minimise_simplex(&mut func, init_simplex)?;
         let min_value: f64 = func.quick_call(&argmin)?;
         let runtime: f64 = <NelderMead as VectorNumericalMinimiser<F>>::time_end(&self, start);
-        Ok(self.minimisation_result(func, argmin, min_value, runtime))
+        Ok(NumericalOptimisationResult::new_from_vec(func, argmin, min_value, runtime))
     }
 }
 
@@ -242,9 +249,21 @@ impl ErrorTitle for NelderMead {
 
 #[cfg(test)]
 mod tests {
-    use ndarray::Array1;
+    use ndarray::{Array1, arr1};
     use crate::error::DigiFiError;
-    use crate::utilities::{TEST_ACCURACY, numerical_engines::{VectorNumericalMinimiser, NumericalOptimisationResult, NelderMead}};
+    use crate::utilities::{
+        TEST_ACCURACY,
+        numerical_engines::{VectorNumericalMinimiser, NumericalOptimisationResult, nelder_mead::{Simplex, NelderMead}},
+    };
+
+    #[test]
+    fn unit_test_order_simplex() -> () {
+        for _ in 0..100 {
+            let mut simplex: Simplex = vec![(1.0, arr1(&[0.0])), (2.0, arr1(&[0.0])), (1.0, arr1(&[1.0])), (3.0, arr1(&[0.0]))];
+            simplex.sort_by(|&(fa, _), &(fb, _)| fa.partial_cmp(&fb).unwrap());
+            assert_eq!(simplex, vec![(1.0, arr1(&[0.0])), (1.0, arr1(&[1.0])), (2.0, arr1(&[0.0])), (3.0, arr1(&[0.0]))]);
+        }
+    }
 
     #[test]
     fn unit_test_nelder_mead_minimise() {

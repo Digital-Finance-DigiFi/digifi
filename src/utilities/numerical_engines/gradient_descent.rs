@@ -149,11 +149,13 @@ pub struct GradientDescent {
 impl GradientDescent {
     /// Creates a new `GradientDescent` optimiser using the default values.
     pub fn build(max_iterations: Option<u64>, max_fun_calls: Option<u64>, gradient_tolerance: Option<f64>, line_search: &LineSearch) -> Result<Self, DigiFiError> {
-        let max_iterations: u64 = match max_iterations { Some(v) => v, None => 100 };
-        let max_fun_calls: u64 = match max_fun_calls { Some(v) => v, None => 100 };
-        let gradient_tolerance: f64 = match gradient_tolerance { Some(v) => v, None => 1e-4f64 };
         line_search.validate_params()?;
-        Ok(Self { max_iterations, max_fun_calls, gradient_tolerance, line_search: *line_search, })
+        Ok(Self {
+            max_iterations: max_iterations.unwrap_or(100),
+            max_fun_calls: max_fun_calls.unwrap_or(100),
+            gradient_tolerance: gradient_tolerance.unwrap_or(1e-4f64),
+            line_search: *line_search
+        })
     }
 
     pub fn max_iterations(mut self, max_iterations: Option<u64>) -> Self {
@@ -171,16 +173,18 @@ impl GradientDescent {
         let mut iteration: u64 = 0;
         loop {
             let (gradient, current_value) = func.gradient(&position)?;
-            // Return the point if the gradient is too small.
+            // Return the point if the gradient is too small
             if func.is_saddle_point(&position, self.gradient_tolerance) {
                 return Ok(position);
             }
             position = self.line_search.search(func, &position, current_value, &gradient)?;
             iteration += 1;
-            // Stop optimisation if reached maximum number of iterations or function calls.
+            // Stop optimisation if reached maximum number of iterations or function calls
             if (iteration >= self.max_iterations) || (func.num >= self.max_fun_calls) {
                 return Ok(position);
             }
+            // Update the values per iteration
+            func.update_values_per_iter();
         }
     }
 }
@@ -197,6 +201,6 @@ impl<F: FnMut(&Array1<f64>) -> Result<f64, DigiFiError>> VectorNumericalMinimise
         let argmin: Array1<f64> = self.minimise_wrapper(&mut func, x_0)?;
         let min_value: f64 = func.quick_call(&argmin)?;
         let runtime: f64 = <GradientDescent as VectorNumericalMinimiser<F>>::time_end(&self, start);
-        Ok(self.minimisation_result(func, argmin, min_value, runtime))
+        Ok(NumericalOptimisationResult::new_from_vec(func, argmin, min_value, runtime))
     }
 }

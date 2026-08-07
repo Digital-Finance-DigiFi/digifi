@@ -61,22 +61,30 @@ use crate::utilities::numerical_engines::{ScalarFunctionWrapper, ScalarNumerical
 /// assert!(res.argmin[0].is_infinite());
 /// ```
 pub struct GoldenRatio {
-    /// The maximum number of iterations before the search terminates
+    /// The maximum number of iterations before the search terminates.
     pub max_iterations: u64,
-    /// The width of the interval at which convergence is satisfactory
+    /// The maximum number of function calls before the search terminates.
+    pub max_fun_calls: u64,
+    /// The width of the interval at which convergence is satisfactory.
     pub x_tolerance: f64,
 }
 
 impl GoldenRatio {
-    pub fn new(max_iterations: Option<u64>, x_tolerance: Option<f64>) -> Self {
+    pub fn new(max_iterations: Option<u64>, max_fun_calls: Option<u64>, x_tolerance: Option<f64>) -> Self {
         Self {
             max_iterations: max_iterations.unwrap_or(1_000),
+            max_fun_calls: max_fun_calls.unwrap_or(100_000),
             x_tolerance: x_tolerance.unwrap_or(1.0e-8),
         }
     }
 
     pub fn max_iterations(mut self, max_iterations: u64) -> Self {
         self.max_iterations = max_iterations;
+        self
+    }
+
+    pub fn max_fun_calls(mut self, max_fun_calls: u64) -> Self {
+        self.max_fun_calls = max_fun_calls;
         self
     }
 
@@ -104,7 +112,7 @@ impl GoldenRatio {
         let mut x_c: f64 = max - (max - min) / GR_RATIO;
         let mut f_b: f64 = func.call(x_b)?;
         let mut f_c: f64 = func.call(x_c)?;
-        while (max - min).abs() > self.x_tolerance && iter < self.max_iterations {
+        while (max - min).abs() > self.x_tolerance && iter < self.max_iterations && func.num < self.max_fun_calls {
             iter += 1;
             if f_b < f_c {
                 max = x_c;
@@ -119,6 +127,8 @@ impl GoldenRatio {
                 f_b = f_c;
                 f_c = func.call(x_c)?;
             }
+            // Update the values per iteration
+            func.update_values_per_iter_with_val((min + max) / 2.0);
         }
         Ok((min + max) / 2.0)
     }
@@ -126,7 +136,7 @@ impl GoldenRatio {
 
 impl Default for GoldenRatio {
     fn default() -> Self {
-        Self { max_iterations: 1_000, x_tolerance: 1.0e-8, }
+        Self { max_iterations: 1_000, max_fun_calls: 100_000, x_tolerance: 1.0e-8, }
     }
 }
 
@@ -149,7 +159,7 @@ impl<F: FnMut(f64) -> Result<f64, DigiFiError>> ScalarNumericalMinimiser<F> for 
         let argmin: f64 = self.minimise_bracket(&mut func, left, right)?;
         let min_value: f64 = func.quick_call(argmin)?;
         let runtime: f64 = <GoldenRatio as ScalarNumericalMinimiser<F>>::time_end(&self, start);
-        Ok(self.minimisation_result(func, argmin, min_value, runtime))
+        Ok(NumericalOptimisationResult::new_from_scal(func, argmin, min_value, runtime))
     }
 }
 
@@ -161,7 +171,7 @@ mod tests {
 
     #[test]
     fn unit_test_golden_ratio_1() {
-        let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), Some(1.0e-7));
+        let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), None, Some(1.0e-7));
         let func = |x: f64| -> Result<f64, DigiFiError> { Ok((x - 0.2).powi(2)) };
         let res: f64 = minimiser.minimise_bracket(&mut func.into(), -1.0, 1.0).unwrap();
         assert!((res - 0.2).abs() <= TEST_ACCURACY * 100.0);
@@ -169,7 +179,7 @@ mod tests {
 
     #[test]
     fn unit_test_golden_ratio_2() {
-        let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), Some(1.0e-7));
+        let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), None, Some(1.0e-7));
         let func = |x: f64| -> Result<f64, DigiFiError> { Ok((x - 0.2).powi(2)) };
         let res: NumericalOptimisationResult = minimiser.minimise(func.into(), 10.0).unwrap();
         assert!((res.argmin[0] - 0.2).abs() <= TEST_ACCURACY * 100.0);
@@ -177,7 +187,7 @@ mod tests {
 
     #[test]
     fn unit_test_golden_ratio_3() {
-        let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), Some(1.0e-7));
+        let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), None, Some(1.0e-7));
         let func = |x: f64| -> Result<f64, DigiFiError> { Ok(x) };
         let res: NumericalOptimisationResult = minimiser.minimise(func.into(), 10.0).unwrap();
         assert!(res.argmin[0].is_infinite());

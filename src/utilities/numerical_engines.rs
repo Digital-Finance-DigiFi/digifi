@@ -28,7 +28,9 @@ pub struct ScalarFunctionWrapper<F: FnMut(f64) -> Result<f64, DigiFiError>> {
     /// Objective function being minimsed.
     pub func: F,
     /// List of values at every call of the wrapped function.
-    pub values: Vec<f64>,
+    pub values_per_call: Vec<f64>,
+    /// List of values at every iteration of numerical optimisation method.
+    pub values_per_iter: Vec<f64>,
     /// Whether to save the parameters at every call of the wrapped function.
     /// 
     /// Note: For complicated wrapped functions, setting this to `true` may significantly reduce performance.
@@ -39,7 +41,21 @@ pub struct ScalarFunctionWrapper<F: FnMut(f64) -> Result<f64, DigiFiError>> {
 
 impl<F: FnMut(f64) -> Result<f64, DigiFiError>> ScalarFunctionWrapper<F> {
     pub fn new(func: F, save_params: bool) -> Self {
-        Self { num: 0, func, values: Vec::new(), save_params, params: Vec::new(), }
+        Self { num: 0, func, values_per_call: Vec::new(), values_per_iter: Vec::new(), save_params, params: Vec::new(), }
+    }
+
+    #[inline]
+    /// Updates `values_per_iter` using the last value in `values_per_call`.
+    pub fn update_values_per_iter(&mut self) -> () {
+        if let Some(value) = self.values_per_call.last() {
+            self.values_per_iter.push(*value);
+        }
+    }
+
+    #[inline]
+    /// Updates `values_per_iter` using the specified value.
+    pub fn update_values_per_iter_with_val(&mut self, value: f64) -> () {
+        self.values_per_iter.push(value);
     }
 
     /// Makes a wrapped function call with the provided argument.
@@ -57,7 +73,7 @@ impl<F: FnMut(f64) -> Result<f64, DigiFiError>> ScalarFunctionWrapper<F> {
         // Function evaluation
         self.num += 1;
         let value: f64 = (self.func)(x)?;
-        self.values.push(value);
+        self.values_per_call.push(value);
         Ok(value)
     }
 
@@ -84,7 +100,9 @@ pub struct VectorFunctionWrapper<F: FnMut(&Array1<f64>) -> Result<f64, DigiFiErr
     /// Objective function being minimised.
     pub func: F,
     /// List of values at every call of the wrapped function.
-    pub values: Vec<f64>,
+    pub values_per_call: Vec<f64>,
+    /// List of values at every iteration of numerical optimisation method.
+    pub values_per_iter: Vec<f64>,
     /// Whether to save the parameters at every call of the wrapped function.
     /// 
     /// Note: For complicated wrapped functions, setting this to `true` may significantly reduce performance.
@@ -95,7 +113,15 @@ pub struct VectorFunctionWrapper<F: FnMut(&Array1<f64>) -> Result<f64, DigiFiErr
 
 impl<F: FnMut(&Array1<f64>) -> Result<f64, DigiFiError>> VectorFunctionWrapper<F> {
     pub fn new(func: F, save_params: bool) -> Self {
-        Self { num: 0, func, values: Vec::new(), save_params, params: Vec::new(), }
+        Self { num: 0, func, values_per_call: Vec::new(), values_per_iter: Vec::new(), save_params, params: Vec::new(), }
+    }
+
+    #[inline]
+    /// Updates `values_per_iter` using the last value in `values_per_call`.
+    pub fn update_values_per_iter(&mut self) -> () {
+        if let Some(value) = self.values_per_call.last() {
+            self.values_per_iter.push(*value);
+        }
     }
 
     #[inline]
@@ -132,7 +158,7 @@ impl<F: FnMut(&Array1<f64>) -> Result<f64, DigiFiError>> VectorFunctionWrapper<F
         // Function evaluation
         self.num += 1;
         let value: f64 = (self.func)(x)?;
-        self.values.push(value);
+        self.values_per_call.push(value);
         Ok(value)
     }
 
@@ -200,20 +226,6 @@ pub trait ScalarNumericalMinimiser<F: FnMut(f64) -> Result<f64, DigiFiError>> {
     }
 
     fn minimise(&self, func: ScalarFunctionWrapper<F>, x_0: f64) -> Result<NumericalOptimisationResult, DigiFiError>;
-
-    fn minimisation_result(&self, func: ScalarFunctionWrapper<F>, argmin: f64, min_value: f64, runtime: f64) -> NumericalOptimisationResult {
-        let mut params: Option<Vec<Array1<f64>>> = None;
-        if func.save_params {
-            params = Some(func.params.iter().map(|v| arr1(&[*v]) ).collect::<Vec<Array1<f64>>>());
-        }
-        NumericalOptimisationResult {
-            values: func.values,
-            params,
-            argmin: arr1(&[argmin]),
-            min_value,
-            runtime,
-        }
-    }
 }
 
 
@@ -235,20 +247,6 @@ pub trait VectorNumericalMinimiser<F: FnMut(&Array1<f64>) -> Result<f64, DigiFiE
     /// # Output
     /// - Result of the numerical optimisation
     fn minimise(&self, func: VectorFunctionWrapper<F>, x_0: Array1<f64>) -> Result<NumericalOptimisationResult, DigiFiError>;
-
-    fn minimisation_result(&self, func: VectorFunctionWrapper<F>, argmin: Array1<f64>, min_value: f64, runtime: f64) -> NumericalOptimisationResult {
-        let mut params: Option<Vec<Array1<f64>>> = None;
-        if func.save_params {
-            params = Some(func.params);
-        }
-        NumericalOptimisationResult {
-            values: func.values,
-            params,
-            argmin,
-            min_value,
-            runtime,
-        }
-    }
 }
 
 
@@ -256,7 +254,9 @@ pub trait VectorNumericalMinimiser<F: FnMut(&Array1<f64>) -> Result<f64, DigiFiE
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct NumericalOptimisationResult {
     /// List of values at every call of the wrapped function.
-    pub values: Vec<f64>,
+    pub values_per_call: Vec<f64>,
+    /// List of values at every iteration of numerical optimisation method.
+    pub values_per_iter: Vec<f64>,
     /// List of parameters at every call of the wrapped function.
     pub params: Option<Vec<Array1<f64>>>,
     /// Parameters that produce the minimum value.
@@ -265,6 +265,40 @@ pub struct NumericalOptimisationResult {
     pub min_value: f64,
     /// Runtime of the optimisation denominated in seconds.
     pub runtime: f64,
+}
+
+impl NumericalOptimisationResult {
+    /// Creates a new numerical optimisation result from a scalar function wrapper.
+    pub fn new_from_scal<F: FnMut(f64) -> Result<f64, DigiFiError>>(func: ScalarFunctionWrapper<F>, argmin: f64, min_value: f64, runtime: f64) -> Self {
+        let mut params: Option<Vec<Array1<f64>>> = None;
+        if func.save_params {
+            params = Some(func.params.iter().map(|v| arr1(&[*v]) ).collect::<Vec<Array1<f64>>>());
+        }
+        Self {
+            values_per_call: func.values_per_call,
+            values_per_iter: func.values_per_iter,
+            params,
+            argmin: arr1(&[argmin]),
+            min_value,
+            runtime,
+        }
+    }
+
+    /// Creates a new numerical optimisation result from a vector function wrapper.
+    pub fn new_from_vec<F: FnMut(&Array1<f64>) -> Result<f64, DigiFiError>>(func: VectorFunctionWrapper<F>, argmin: Array1<f64>, min_value: f64, runtime: f64) -> Self {
+        let mut params: Option<Vec<Array1<f64>>> = None;
+        if func.save_params {
+            params = Some(func.params);
+        }
+        Self {
+            values_per_call: func.values_per_call,
+            values_per_iter: func.values_per_iter,
+            params,
+            argmin,
+            min_value,
+            runtime,
+        }
+    }
 }
 
 impl Display for NumericalOptimisationResult {

@@ -16,7 +16,7 @@ pub use self::continuous_distributions::{
 pub use self::stat_tests::{
     ConfidenceLevel, CointegrationResult, cointegration,
     ADFType, ADFResult, adf,
-    TTestResult, TTestTwoSampleCase, t_test_two_sample, t_test_lr,
+    TTestResult, TTestTwoSampleCase, t_test_one_sample, t_test_two_sample, t_test_lr,
     nested_f_statistic, FTestResult, f_test_anova,
     GrangerCausalityTestType, GrangerCausalityRejectReason, GrangerCausalityResult, GrangerCausalitySettings,
     granger_causality_test, simple_granger_causality_test,
