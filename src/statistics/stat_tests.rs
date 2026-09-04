@@ -20,7 +20,7 @@ use ndarray::{Array1, Array2};
 use serde::{Serialize, Deserialize};
 use crate::error::{DigiFiError};
 use crate::utilities::{LARGE_TEXT_BREAK, compare_len};
-use crate::statistics::linear_regression;
+use crate::statistics::linear_regression_analysis::linear_regression;
 
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -123,7 +123,7 @@ impl Display for CointegrationResult {
 pub fn cointegration(x: &Array1<f64>, y: &Array1<f64>, cl: Option<ConfidenceLevel>) -> Result<CointegrationResult, DigiFiError> {
     compare_len(&x.iter(), &y.iter(), "x", "y")?;
     let data_matrix: Array2<f64> = Array2::from_shape_vec((x.len(), 1), x.to_vec())?;
-    let params: Array1<f64> = linear_regression(&data_matrix, y)?;
+    let params: Array1<f64> = linear_regression(&data_matrix, y)?.all_coefficients;
     let prediction: Array1<f64> = data_matrix.dot(&params);
     let u_t: Array1<f64> = y - &prediction;
     // Run ADF test with different configurations (i.e., different types of augmented Dickey-Fuller test)

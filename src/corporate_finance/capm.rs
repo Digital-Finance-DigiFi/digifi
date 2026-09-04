@@ -50,11 +50,11 @@ pub fn capm_beta(market_return: f64, rf: f64, alpha: f64, risk_premium: f64) -> 
 }
 
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 /// Parameters of CAPM model.
 pub struct CAPMParams {
-    /// y-axis intersection of the CAPM model
+    /// y-axis intersept of the CAPM model
     pub alpha: Option<f64>,
     /// Sensitivity of the asset with respect to premium market returns
     pub beta: f64,
@@ -66,6 +66,30 @@ pub struct CAPMParams {
     pub beta_r: Option<f64>,
     /// Sensitivity of the asset with respect to CMA returns
     pub beta_c: Option<f64>,
+    /// t-statistic of `alpha`
+    pub alpha_t_test_t_score: Option<f64>,
+    /// p-value of `alpha`
+    pub alpha_t_test_p_value: Option<f64>,
+    /// t-statistic of `beta`
+    pub beta_t_test_t_score: Option<f64>,
+    /// p-value of `beta`
+    pub beta_t_test_p_value: Option<f64>,
+    /// t-statistic of `beta_s`
+    pub beta_s_t_test_t_score: Option<f64>,
+    /// p-value of `beta_s`
+    pub beta_s_t_test_p_value: Option<f64>,
+    /// t-statistic of `beta_h`
+    pub beta_h_t_test_t_score: Option<f64>,
+    /// p-value of `beta_h`
+    pub beta_h_t_test_p_value: Option<f64>,
+    /// t-statistic of `beta_r`
+    pub beta_r_t_test_t_score: Option<f64>,
+    /// p-value of `beta_r`
+    pub beta_r_t_test_p_value: Option<f64>,
+    /// t-statistic of `beta_c`
+    pub beta_c_t_test_t_score: Option<f64>,
+    /// p-value of `beta_c`
+    pub beta_c_t_test_p_value: Option<f64>,
 }
 
 
@@ -260,26 +284,52 @@ impl CAPM {
                 fc.add_feature(cma.iter(), "CMA")?;
             },
         }
-        let lra_result: LinearRegressionResult = LinearRegressionAnalysis::new(LinearRegressionSettings::disable_all()).run(&fc, &risk_premium)?;
-        self.unstack_parameters(lra_result.all_coefficients.into_iter())
+        let mut settings: LinearRegressionSettings = LinearRegressionSettings::disable_all();
+        settings.enable_t_test = true;
+        let lra_result: LinearRegressionResult = LinearRegressionAnalysis::new(settings).run(&fc, &risk_premium)?;
+        self.unstack_parameters(lra_result)
     }
 
     /// Converts an iterator over parameters of linear regression model to `CAPMParams` instance.
-    fn unstack_parameters(&self, mut params: impl Iterator<Item = f64>) -> Result<CAPMParams, DigiFiError> {
-        let mut reg_params: CAPMParams = CAPMParams { alpha: None, beta: 0.0, beta_s: None, beta_h: None, beta_r: None, beta_c: None };
-        reg_params.beta = match params.next() {
-            Some(v) => v,
+    fn unstack_parameters(&self, lra_result: LinearRegressionResult) -> Result<CAPMParams, DigiFiError> {
+        let mut reg_params: CAPMParams = CAPMParams::default();
+        // Alpha
+        reg_params.alpha = lra_result.intercept.intercept;
+        reg_params.alpha_t_test_t_score = lra_result.intercept.t_test_t_score;
+        reg_params.alpha_t_test_p_value = lra_result.intercept.t_test_p_value;
+        // Beta
+        match lra_result.coefficients.iter().filter(|v| v.coefficient_name == Some("Market Premium".to_owned()) ).last() {
+            Some(beta) => {
+                reg_params.beta = beta.coefficient;
+                reg_params.beta_t_test_t_score = beta.t_test_t_score;
+                reg_params.beta_t_test_p_value = beta.t_test_p_value;
+            },
             None => return Err(DigiFiError::Other { title: Self::error_title(), details: "No `beta` was found.".to_owned(), }),
-        };
-        if let CAPMType::ThreeFactorFamaFrench { .. } | CAPMType::FiveFactorFamaFrench { .. } = &self.capm_type {
-            reg_params.beta_s = params.next();
-            reg_params.beta_h = params.next();
         }
-        if let CAPMType::FiveFactorFamaFrench { .. } = &self.capm_type {
-            reg_params.beta_r = params.next();
-            reg_params.beta_c = params.next();
+        // Beta SMB
+        if let Some(beta_s) = lra_result.coefficients.iter().filter(|v| v.coefficient_name == Some("SMB".to_owned()) ).last() {
+            reg_params.beta_s = Some(beta_s.coefficient);
+            reg_params.beta_s_t_test_t_score = beta_s.t_test_t_score;
+            reg_params.beta_s_t_test_p_value = beta_s.t_test_p_value;
         }
-        reg_params.alpha = params.next();
+        // Beta HML
+        if let Some(beta_h) = lra_result.coefficients.iter().filter(|v| v.coefficient_name == Some("HML".to_owned()) ).last() {
+            reg_params.beta_h = Some(beta_h.coefficient);
+            reg_params.beta_h_t_test_t_score = beta_h.t_test_t_score;
+            reg_params.beta_h_t_test_p_value = beta_h.t_test_p_value;
+        }
+        // Beta RMW
+        if let Some(beta_r) = lra_result.coefficients.iter().filter(|v| v.coefficient_name == Some("RMW".to_owned()) ).last() {
+            reg_params.beta_r = Some(beta_r.coefficient);
+            reg_params.beta_r_t_test_t_score = beta_r.t_test_t_score;
+            reg_params.beta_r_t_test_p_value = beta_r.t_test_p_value;
+        }
+        // Beta CMA
+        if let Some(beta_c) = lra_result.coefficients.iter().filter(|v| v.coefficient_name == Some("CMA".to_owned()) ).last() {
+            reg_params.beta_c = Some(beta_c.coefficient);
+            reg_params.beta_c_t_test_t_score = beta_c.t_test_t_score;
+            reg_params.beta_c_t_test_p_value = beta_c.t_test_p_value;
+        }
         Ok(reg_params)
     }
 
@@ -296,7 +346,9 @@ impl CAPM {
             CAPMSolutionType::Covariance => {
                 let numerator: f64 = covariance(risk_premium, &self.market_returns, 0)?;
                 let denominator: f64 = covariance(&self.market_returns, &self.market_returns, 0)?;
-                Ok(CAPMParams { alpha: None, beta: numerator/denominator, beta_s: None, beta_h: None, beta_r: None, beta_c: None })
+                let mut result: CAPMParams = CAPMParams::default();
+                result.beta = numerator / denominator;
+                Ok(result)
             },
             CAPMSolutionType::LinearRegression => {
                 self.train(risk_premium)

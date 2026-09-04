@@ -28,7 +28,7 @@ use crate::utilities::numerical_engines::{ScalarFunctionWrapper, ScalarNumerical
 /// use digifi::error::DigiFiError;
 /// use digifi::utilities::{TEST_ACCURACY, ScalarNumericalMinimiser, GoldenRatio};
 /// 
-/// let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), Some(1.0e-7));
+/// let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), None, Some(1.0e-7));
 /// let func = |x: f64| -> Result<f64, DigiFiError> { Ok((x - 0.2).powi(2)) };
 /// let res: f64 = minimiser.minimise_bracket(&mut func.into(), -1.0, 1.0).unwrap();
 /// 
@@ -41,7 +41,7 @@ use crate::utilities::numerical_engines::{ScalarFunctionWrapper, ScalarNumerical
 /// use digifi::error::DigiFiError;
 /// use digifi::utilities::{TEST_ACCURACY, ScalarNumericalMinimiser, NumericalOptimisationResult, GoldenRatio};
 /// 
-/// let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), Some(1.0e-7));
+/// let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), None, Some(1.0e-7));
 /// let func = |x: f64| -> Result<f64, DigiFiError> { Ok((x - 0.2).powi(2)) };
 /// let res: NumericalOptimisationResult = minimiser.minimise(func.into(), 10.0).unwrap();
 /// 
@@ -54,7 +54,7 @@ use crate::utilities::numerical_engines::{ScalarFunctionWrapper, ScalarNumerical
 /// use digifi::error::DigiFiError;
 /// use digifi::utilities::{ScalarNumericalMinimiser, NumericalOptimisationResult, GoldenRatio};
 /// 
-/// let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), Some(1.0e-7));
+/// let minimiser: GoldenRatio = GoldenRatio::new(Some(1_000), None, Some(1.0e-7));
 /// let func = |x: f64| -> Result<f64, DigiFiError> { Ok(x) };
 /// let res: NumericalOptimisationResult = minimiser.minimise(func.into(), 10.0).unwrap();
 /// 

@@ -21,7 +21,9 @@ pub use self::stat_tests::{
     GrangerCausalityTestType, GrangerCausalityRejectReason, GrangerCausalityResult, GrangerCausalitySettings,
     granger_causality_test, simple_granger_causality_test,
 };
-pub use self::linear_regression_analysis::{LinearRegressionFeatureResult, LinearRegressionResult, LinearRegressionSettings, LinearRegressionAnalysis};
+pub use self::linear_regression_analysis::{
+    linear_regression, LinearRegressionFeatureResult, LinearRegressionResult, LinearRegressionSettings, LinearRegressionAnalysis,
+};
 pub use self::mediation_analysis::{
     BKMediationAnalysisStep, BKMediationAnalysisFinalStep, BKMediationAnalysisResult, BaronKennyMeriationAnalysis, SobelTestResult, sobel_test,
     MJYAnalysisStep, MJYAnalysisFinalStep, MJYAnalysisResult, MullerJuddYzerbytAnalysis,
@@ -43,13 +45,12 @@ pub mod arima;
 
 
 use std::borrow::Borrow;
-use ndarray::{Array1, Array2};
-use nalgebra::DMatrix;
+use ndarray::Array1;
 #[cfg(feature = "serde")]
 use serde::{Serialize, Deserialize};
 use crate::error::{DigiFiError, ErrorTitle};
 use crate::utilities::{
-    compare_len, MatrixConversion, FeatureCollection,
+    compare_len, FeatureCollection,
     maths_utils::factorial,
     loss_functions::{LossFunction, SSE},
 };
@@ -451,54 +452,6 @@ pub fn n_choose_r(n: u128, r: u128) -> Result<u128, DigiFiError> {
 }
 
 
-/// Statistical model that estimates the linear dependency between a scalar response and one or more explanatory variables.
-/// 
-/// # Input
-/// - `x`: Matrix of explanatory variables, where each matrix column corresponds to one variable.
-/// - `y`: Observed response values
-/// 
-/// # Output
-/// - Parameters of the linear regression model
-/// 
-/// # Errors
-/// - Returns an error if the length of matrix `x` does not match the length of vector `y`.
-/// 
-/// # LaTeX Formula
-/// - y = X\\cdot\\beta
-/// 
-/// # Links
-/// - Wikipedia: <https://en.wikipedia.org/wiki/Linear_regression>
-/// - Original Source: N/A
-///
-/// # Examples
-///
-/// ```rust
-/// use ndarray::{Array1, Array2, array};
-/// use digifi::utilities::TEST_ACCURACY;
-/// use digifi::statistics::linear_regression;
-///
-/// let y: Array1<f64> = array![1.0, 2.0, 3.0];
-/// let x: Array2<f64> = array![[1.0, 3.0, 1.0], [4.0, 4.0, 1.0], [6.0, 5.0, 1.0]];
-/// let params: Array1<f64> = linear_regression(&x, &y).unwrap();
-///
-/// // The results were found using LinearRegression from sklearn
-/// let results: Array1<f64> = Array1::from(vec![-2.49556592e-16, 1.0, -2.0]);
-/// assert!((&params - &results).map(|v| v.abs() ).sum() < TEST_ACCURACY);
-/// ```
-pub fn linear_regression(x: &Array2<f64>, y: &Array1<f64>) -> Result<Array1<f64>, DigiFiError> {
-    if x.dim().0 != y.len() {
-        return Err(DigiFiError::UnmatchingLength { array_1: "x".to_owned(), array_2: "y".to_owned(), });
-    }
-    let square_matrix: Array2<f64> = x.t().dot(x);
-    // Matrix inverse is done via nalgebra.
-    let n_square_matrix: DMatrix<f64> = MatrixConversion::ndarray_to_nalgebra(square_matrix);
-    let n_inv_matrix: DMatrix<f64> = n_square_matrix.try_inverse()
-        .ok_or(DigiFiError::Other { title: "Linear Regression".to_owned(), details: "No matrix inverse exists to perform linear regression.".to_owned(), })?;
-    let inv_matrix: Array2<f64> = MatrixConversion::nalgebra_to_ndarray(n_inv_matrix)?;
-    Ok(inv_matrix.dot(&x.t().dot(&y.t())))
-}
-
-
 /// Standard error of linear regression coefficient, which is used for different statistical tests.
 /// 
 /// # Input
@@ -516,7 +469,7 @@ pub fn linear_regression(x: &Array2<f64>, y: &Array1<f64>) -> Result<Array1<f64>
 /// - Returns an error if there are fewed data points in `y` than `ddof`.
 /// 
 /// # LaTeX Formula
-/// - s_{\\hat{\\beta}} = sqrt{\\frc{\\frac{1}{n-ddof}\\sum^{n}\_{i=1}\\hat{epsilon}^{2}_{i}}{\\sum^{n}\_{i=1}(x_{i} - \\bar{x})^{2}}}
+/// - s_{\\hat{\\beta}} = sqrt{\\frac{\\frac{1}{n-ddof}\\sum^{n}\_{i=1}\\hat{epsilon}^{2}_{i}}{\\sum^{n}\_{i=1}(x_{i} - \\bar{x})^{2}}}
 /// 
 /// # Links
 /// - Wikipedia: <https://en.wikipedia.org/wiki/Simple_linear_regression#Normality_assumption>
@@ -752,17 +705,5 @@ mod tests {
     fn unit_test_n_choose_r() {
         use crate::statistics::n_choose_r;
         assert_eq!(10, n_choose_r(5, 2).unwrap());
-    }
-
-    #[test]
-    fn unit_test_linear_regression() -> () {
-        use ndarray::Array2;
-        use crate::statistics::linear_regression;
-        let y: Array1<f64> = array![1.0, 2.0, 3.0];
-        let x: Array2<f64> = array![[1.0, 3.0, 1.0], [4.0, 4.0, 1.0], [6.0, 5.0, 1.0]];
-        let params: Array1<f64> = linear_regression(&x, &y).unwrap();
-        // The results were found using LinearRegression from sklearn
-        let results: Array1<f64> = Array1::from(vec![-2.49556592e-16, 1.0, -2.0]);
-        assert!((&params - &results).map(|v| v.abs() ).sum() < TEST_ACCURACY);
     }
 }

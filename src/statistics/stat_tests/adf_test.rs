@@ -334,7 +334,7 @@ pub fn adf(x: &Array1<f64>, lag: Option<usize>, adf_type: &ADFType, cl: Option<C
     fc.add_feature(x.slice(s![lag..(x_len - 1)]).iter().map(|v_| *v_ ), &gamma_label)?;
     // Linear regression
     let mut lra_settings: LinearRegressionSettings = LinearRegressionSettings::disable_all();
-    lra_settings.enable_se = true;
+    lra_settings.enable_se_coef = true;
     let lra: LinearRegressionAnalysis = LinearRegressionAnalysis::new(lra_settings);
     let lra_result: LinearRegressionResult = lra.run(&mut fc, &lr_result)?;
     let gamma: &LinearRegressionFeatureResult = &lra_result.coefficients[fc.get_feature_index(&gamma_label)?];

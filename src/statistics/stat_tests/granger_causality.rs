@@ -80,7 +80,7 @@ pub struct GrangerCausalityResult {
     /// Note: This confidence level is used to compute the symmetrical critical values (i.e., ± critical values) which act as the cut-off points
     /// for the order of the autoregressive model of `Y`.
     pub pac_cl: Option<f64>,
-    /// Critical value for partial autocorrelations of `Y`, obtained from `pac_ci`.
+    /// Critical value for partial autocorrelations of `Y`, obtained from `pac_cl`.
     /// Applicable only for Full Granger causality test.
     pub pac_crit: Option<f64>,
     /// Actual order (i.e., maximum lag) of the autoregressive terms of `Y`.
@@ -481,7 +481,7 @@ impl ErrorTitle for GrangerCausalityTest {
 ///
 ///     // Granger causalityy test
 ///     let settings: GrangerCausalitySettings = GrangerCausalitySettings {
-///         pac_max_lag: Some(20), pac_ci: Some(0.90), x_max_lag: None,
+///         pac_max_lag: Some(20), pac_cl: Some(0.90), x_max_lag: None,
 ///         t_test_cl: None, f_test_cl: None,
 ///         return_nested_result: true, return_parent_result: true,
 ///     };
@@ -490,7 +490,7 @@ impl ErrorTitle for GrangerCausalityTest {
 ///     // Nested model tests (i.e., tests of AR model of Y)
 ///     assert_eq!(gcr.y_order.unwrap(), 16);
 ///     let nested_result: &LinearRegressionResult = &gcr.nested_model_result.as_ref().unwrap().model_result;
-///     assert!((nested_result.intercept.unwrap() - 0.017544077338390595).abs() < TEST_ACCURACY);
+///     assert!((nested_result.intercept.intercept.unwrap() - 0.017544077338390595).abs() < TEST_ACCURACY);
 ///     let coefs: Vec<f64> = vec![
 ///         0.07144487, 0.07683892, 0.11094491, -0.11023364, -0.14995811, -0.05011439, 0.18793717,
 ///         0.26099817, -0.33252268, -0.14385452, 0.19426531, 0.12370539, -0.00569986, -0.04653284, -0.21241471, 0.31252425,
@@ -551,7 +551,7 @@ pub fn granger_causality_test(x: &Array1<f64>, y: &Array1<f64>, settings: Grange
 /// 
 ///     // The results were found using grangercausalitytests from statsmodels.tsa.stattools
 ///     // Nested model tests (i.e., tests of AR model of `Y`)
-///     assert!((gcr.nested_model_result.as_ref().unwrap().model_result.intercept.unwrap() - 0.01754408).abs() < TEST_ACCURACY);
+///     assert!((gcr.nested_model_result.as_ref().unwrap().model_result.intercept.intercept.unwrap() - 0.01754408).abs() < TEST_ACCURACY);
 ///     let nested_coefs: Vec<f64> = vec![
 ///         0.07144487, 0.07683892, 0.11094491, -0.11023364, -0.14995811, -0.05011439, 0.18793717, 0.26099817, -0.33252268, -0.14385452, 0.19426531,
 ///         0.12370539, -0.00569986, -0.04653284, -0.21241471,  0.31252425,
@@ -561,7 +561,7 @@ pub fn granger_causality_test(x: &Array1<f64>, y: &Array1<f64>, settings: Grange
 ///     } );
 ///
 ///     // Parent model tests (i.e., tests of the complete Granger linear model)
-///     assert!((gcr.parent_model_result.as_ref().unwrap().intercept.unwrap() - 1.14274372e-02).abs() < TEST_ACCURACY);
+///     assert!((gcr.parent_model_result.as_ref().unwrap().intercept.intercept.unwrap() - 1.14274372e-02).abs() < TEST_ACCURACY);
 ///     let nested_coefs: Vec<f64> = vec![
 ///         4.19223242e-01, -2.34404524e-01,  2.72340900e-01,  1.03013448e+00, -1.81718789e-01, -4.27993121e-01,  8.40314944e-01,  6.19071691e-01,
 ///         -6.60135239e-01, -2.97185005e-01, -2.48296270e-03, -3.07798660e-01, 3.65214587e-01,  6.54557206e-01,  6.82388733e-01,  2.57055272e-01,
@@ -676,7 +676,7 @@ mod tests {
         // Nested model tests (i.e., tests of AR model of Y)
         assert_eq!(gcr.y_order.unwrap(), 16);
         let nested_result: &LinearRegressionResult = &gcr.nested_model_result.as_ref().unwrap().model_result;
-        assert!((nested_result.intercept.unwrap() - 0.017544077338390595).abs() < TEST_ACCURACY);
+        assert!((nested_result.intercept.intercept.unwrap() - 0.017544077338390595).abs() < TEST_ACCURACY);
         let coefs: Vec<f64> = vec![
             0.07144487, 0.07683892, 0.11094491, -0.11023364, -0.14995811, -0.05011439, 0.18793717,
             0.26099817, -0.33252268, -0.14385452, 0.19426531, 0.12370539, -0.00569986, -0.04653284, -0.21241471, 0.31252425,
@@ -703,7 +703,7 @@ mod tests {
         let gcr: GrangerCausalityResult = simple_granger_causality_test(&market_premium, &risk_premium, 16, None).unwrap();
         // The results were found using `grangercausalitytests` from `statsmodels.tsa.stattools`
         // Nested model tests (i.e., tests of AR model of `Y`)
-        assert!((gcr.nested_model_result.as_ref().unwrap().model_result.intercept.unwrap() - 0.01754408).abs() < TEST_ACCURACY);
+        assert!((gcr.nested_model_result.as_ref().unwrap().model_result.intercept.intercept.unwrap() - 0.01754408).abs() < TEST_ACCURACY);
         let nested_coefs: Vec<f64> = vec![
             0.07144487, 0.07683892, 0.11094491, -0.11023364, -0.14995811, -0.05011439, 0.18793717, 0.26099817, -0.33252268, -0.14385452, 0.19426531,
             0.12370539, -0.00569986, -0.04653284, -0.21241471,  0.31252425,
@@ -712,7 +712,7 @@ mod tests {
             assert!((ar_c.coefficient - c).abs() < TEST_ACCURACY);
         } );
         // Parent model tests (i.e., tests of the complete Granger linear model)
-        assert!((gcr.parent_model_result.as_ref().unwrap().intercept.unwrap() - 1.14274372e-02).abs() < TEST_ACCURACY);
+        assert!((gcr.parent_model_result.as_ref().unwrap().intercept.intercept.unwrap() - 1.14274372e-02).abs() < TEST_ACCURACY);
         let parent_coefs: Vec<f64> = vec![
             4.19223242e-01, -2.34404524e-01,  2.72340900e-01,  1.03013448e+00, -1.81718789e-01, -4.27993121e-01,  8.40314944e-01,  6.19071691e-01,
             -6.60135239e-01, -2.97185005e-01, -2.48296270e-03, -3.07798660e-01, 3.65214587e-01,  6.54557206e-01,  6.82388733e-01,  2.57055272e-01,

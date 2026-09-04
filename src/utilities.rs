@@ -196,12 +196,12 @@ impl MatrixConversion {
     ///
     /// let matrix: Array2<f64> = arr2(&[[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]]);
     /// let matrix_dim: (usize, usize) = matrix.dim();
-    /// let result: DMatrix<f64> = MatrixConversion::ndarray_to_nalgebra(matrix);
+    /// let result: DMatrix<f64> = MatrixConversion::ndarray_to_nalgebra(&matrix);
     /// 
     /// assert_eq!(result.row(0).len(), matrix_dim.1);
     /// assert_eq!(result.column(0).len(), matrix_dim.0);
     /// ```
-    pub fn ndarray_to_nalgebra(matrix: Array2<f64>) -> DMatrix<f64> {
+    pub fn ndarray_to_nalgebra(matrix: &Array2<f64>) -> DMatrix<f64> {
         let (n_rows, n_columns) = matrix.dim();
         let n_matrix: DMatrix<f64> = DMatrix::from_vec(n_columns, n_rows, matrix.clone().into_raw_vec_and_offset().0);
         n_matrix.transpose()
@@ -249,7 +249,7 @@ mod tests {
         use crate::utilities::MatrixConversion;
         let matrix: Array2<f64> = arr2(&[[0.0, 1.0], [2.0, 3.0], [4.0, 5.0]]);
         let matrix_dim: (usize, usize) = matrix.dim();
-        let result: DMatrix<f64> = MatrixConversion::ndarray_to_nalgebra(matrix);
+        let result: DMatrix<f64> = MatrixConversion::ndarray_to_nalgebra(&matrix);
         assert_eq!(result.row(0).len(), matrix_dim.1);
         assert_eq!(result.column(0).len(), matrix_dim.0);
     }

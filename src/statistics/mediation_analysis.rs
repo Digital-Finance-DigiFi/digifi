@@ -17,6 +17,8 @@ pub struct BKMediationAnalysisStep {
     step_number: usize,
     /// Intercept (Alpha) of the linear regression
     pub alpha: f64,
+    /// Standard error of the intercept coefficient
+    pub alpha_se: f64,
     /// Slope (Beta) of the linear regression
     pub beta: f64,
     /// Standard error of the slope coefficient
@@ -42,6 +44,7 @@ impl Display for BKMediationAnalysisStep {
         let result: String = format!("\tStep {}\n", self.step_number)
             + SMALL_TEXT_BREAK
             + &format!("\tIntercept (Alpha): {}\n", self.alpha)
+            + &format!("\tStandard Error of Intercept Coefficient: {}\n", self.alpha_se)
             + &format!("\tSlope (Beta): {}\n", self.beta)
             + &format!("\tStandard Error of Slope Coefficient (SE beta): {}\n", self.beta_se)
             + SMALL_TEXT_BREAK
@@ -62,6 +65,8 @@ impl Display for BKMediationAnalysisStep {
 pub struct BKMediationAnalysisFinalStep {
     /// Intercept (Alpha) of the linear regression
     pub alpha: f64,
+    /// Standard error of the intercept coefficient
+    pub alpha_se: f64,
     /// Slope (Beta) of the independent variable
     pub indep_beta: f64,
     /// Standard error of the independent variable slope coefficient
@@ -95,6 +100,7 @@ impl Display for BKMediationAnalysisFinalStep {
         let result: String = String::from("\tStep 3\n")
             + SMALL_TEXT_BREAK
             + &format!("\tIntercept (Alpha): {}\n", self.alpha)
+            + &format!("\tStandard Error of Intercept Coefficient: {}\n", self.alpha_se)
             + &format!("\tSlope of Independent Variable (Beta): {}\n", self.indep_beta)
             + &format!("\tStandard Error of Independent Variable Slope Coefficient (SE beta): {}\n", self.indep_beta_se)
             + &format!("\tSlope of Mediator Variable (Beta): {}\n", self.me_beta)
@@ -205,7 +211,7 @@ impl BaronKennyMeriationAnalysis {
 
     fn linear_regression(&self, y: &Array1<f64>, fc: &FeatureCollection) -> Result<LinearRegressionResult, DigiFiError> {
         let mut settings: LinearRegressionSettings = LinearRegressionSettings::disable_all();
-        settings.enable_se = true;
+        settings.enable_se_coef = true;
         settings.enable_t_test = true;
         settings.t_test_cl = self.t_test_confidence_level;
         LinearRegressionAnalysis::new(settings).run(&fc, y)
@@ -214,7 +220,8 @@ impl BaronKennyMeriationAnalysis {
     fn unstack_linear_regression_step(&self, fc: &FeatureCollection, result: LinearRegressionResult, step_number: usize) -> Result<BKMediationAnalysisStep, DigiFiError> {
         let beta: &LinearRegressionFeatureResult = &result.coefficients[fc.get_feature_index(self.feature_name_x())?];
         Ok(BKMediationAnalysisStep {
-            step_number, alpha: result.intercept.unwrap_or(f64::NAN), beta: beta.coefficient, beta_se: beta.standard_error.unwrap_or(f64::NAN),
+            step_number, alpha: result.intercept.intercept.unwrap_or(f64::NAN), alpha_se: result.intercept.standard_error.unwrap_or(f64::NAN),
+            beta: beta.coefficient, beta_se: beta.standard_error.unwrap_or(f64::NAN),
             ddof: fc.ddof(), dof: beta.t_test_dof.unwrap_or(f64::NAN), reject_h0: beta.t_test_reject_h0.unwrap_or(false),
             t_score: beta.t_test_t_score.unwrap_or(f64::NAN), p_value: beta.t_test_p_value.unwrap_or(f64::NAN),
             p_cl: beta.t_test_cl.unwrap_or(f64::NAN),
@@ -225,7 +232,8 @@ impl BaronKennyMeriationAnalysis {
         let beta: &LinearRegressionFeatureResult = &result.coefficients[fc.get_feature_index(self.feature_name_x())?];
         let me: &LinearRegressionFeatureResult = &result.coefficients[fc.get_feature_index(self.feature_name_mediator())?];
         Ok(BKMediationAnalysisFinalStep {
-            alpha: result.intercept.unwrap_or(f64::NAN), indep_beta: beta.coefficient, indep_beta_se: beta.standard_error.unwrap_or(f64::NAN),
+            alpha: result.intercept.intercept.unwrap_or(f64::NAN), alpha_se: result.intercept.standard_error.unwrap_or(f64::NAN),
+            indep_beta: beta.coefficient, indep_beta_se: beta.standard_error.unwrap_or(f64::NAN),
             me_beta: me.coefficient, me_beta_se: me.standard_error.unwrap_or(f64::NAN), ddof: fc.ddof(),
             dof: beta.t_test_dof.unwrap_or(f64::NAN), indep_reject_h0: beta.t_test_reject_h0.unwrap_or(false),
             indep_t_score: beta.t_test_t_score.unwrap_or(f64::NAN), indep_p_value: beta.t_test_p_value.unwrap_or(f64::NAN),
@@ -497,7 +505,7 @@ impl MullerJuddYzerbytAnalysis {
         let beta_mo: &LinearRegressionFeatureResult = &result.coefficients[fc.get_feature_index(self.feature_name_moderator())?];
         let beta_x_mo: &LinearRegressionFeatureResult = &result.coefficients[fc.get_feature_index(self.feature_name_x_mo())?];
         Ok(MJYAnalysisStep {
-            step_number, alpha: result.intercept.unwrap_or(f64::NAN), beta_x: beta_x.coefficient, beta_mo: beta_mo.coefficient,
+            step_number, alpha: result.intercept.intercept.unwrap_or(f64::NAN), beta_x: beta_x.coefficient, beta_mo: beta_mo.coefficient,
             beta_x_mo: beta_x_mo.coefficient,
         })
     }
@@ -509,7 +517,7 @@ impl MullerJuddYzerbytAnalysis {
         let beta_me: &LinearRegressionFeatureResult = &result.coefficients[fc.get_feature_index(self.feature_name_mediator())?];
         let beta_me_mo: &LinearRegressionFeatureResult = &result.coefficients[fc.get_feature_index(self.feature_name_me_mo())?];
         Ok(MJYAnalysisFinalStep {
-            alpha: result.intercept.unwrap_or(f64::NAN), beta_x: beta_x.coefficient, beta_mo: beta_mo.coefficient,
+            alpha: result.intercept.intercept.unwrap_or(f64::NAN), beta_x: beta_x.coefficient, beta_mo: beta_mo.coefficient,
             beta_x_mo: beta_x_mo.coefficient, beta_me: beta_me.coefficient, beta_me_mo: beta_me_mo.coefficient,
         })
     }

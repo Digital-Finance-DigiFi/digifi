@@ -63,7 +63,7 @@ use crate::error::{DigiFiError, ErrorTitle};
 /// fc.add_feature(vec![1.0, 4.0, 6.0].into_iter(), "x_1").unwrap();
 /// fc.add_feature(vec![3.0, 4.0, 5.0].into_iter(), "x_2").unwrap();
 /// let y: Array1<f64> = array![1.0, 2.0, 3.0];
-/// let params: Array1<f64> = linear_regression(&fc.into_matrix().unwrap(), &y).unwrap();
+/// let params: Array1<f64> = linear_regression(&fc.into_matrix().unwrap(), &y).unwrap().all_coefficients;
 /// 
 /// // The results were found using LinearRegression from sklearn
 /// let results: Array1<f64> = Array1::from(vec![-2.49556592e-16, 1.0, -2.0]);
@@ -205,6 +205,7 @@ impl ErrorTitle for FeatureCollection {
 mod tests {
     use ndarray::{Array1, Array2, array};
     use crate::utilities::{TEST_ACCURACY, feature_collection::FeatureCollection};
+    use crate::statistics::linear_regression;
 
     #[test]
     fn unit_test_feature_collection() -> () {
@@ -244,13 +245,12 @@ mod tests {
 
     #[test]
     fn unit_test_feature_collection_for_linear_regression() -> () {
-        use crate::statistics::linear_regression;
         let mut fc: FeatureCollection = FeatureCollection::new();
         fc.add_constant = true;
         fc.add_feature(vec![1.0, 4.0, 6.0].into_iter(), "x_1").unwrap();
         fc.add_feature(vec![3.0, 4.0, 5.0].into_iter(), "x_2").unwrap();
         let y: Array1<f64> = array![1.0, 2.0, 3.0];
-        let params: Array1<f64> = linear_regression(&fc.into_matrix().unwrap(), &y).unwrap();
+        let params: Array1<f64> = linear_regression(&fc.into_matrix().unwrap(), &y).unwrap().all_coefficients;
         // The results were found using LinearRegression from sklearn
         let results: Array1<f64> = Array1::from(vec![-2.49556592e-16, 1.0, -2.0]);
         assert!((&params - &results).map(|v| v.abs() ).sum() < TEST_ACCURACY);

@@ -324,7 +324,7 @@ impl Display for ARSettings {
 ///     assert_eq!(ar_result.order, order);
 ///     assert_eq!(fc.unwrap().len(), order);
 ///     // Coefficients test
-///     assert!((ar_result.model_result.intercept.unwrap() - 0.034719354878670124).abs() < TEST_ACCURACY);
+///     assert!((ar_result.model_result.intercept.intercept.unwrap() - 0.034719354878670124).abs() < TEST_ACCURACY);
 ///     assert!((ar_result.model_result.coefficients[0].coefficient - 0.05102568).abs() < TEST_ACCURACY);
 ///     assert!((ar_result.model_result.coefficients[1].coefficient - -0.25217789).abs() < TEST_ACCURACY);
 ///     assert!((ar_result.model_result.coefficients[2].coefficient - 0.0873814).abs() < TEST_ACCURACY);
@@ -360,7 +360,7 @@ impl Display for ARSettings {
 ///     assert!(ar_result.order <= max_lag);
 ///     assert_eq!(ar_result.order, 16);
 ///     // Coefficients test
-///     assert!((ar_result.model_result.intercept.unwrap() - 0.017544077338390595).abs() < TEST_ACCURACY);
+///     assert!((ar_result.model_result.intercept.intercept.unwrap() - 0.017544077338390595).abs() < TEST_ACCURACY);
 ///     let coefs: Vec<f64> = vec![0.07144487, 0.07683892, 0.11094491, -0.11023364, -0.14995811, -0.05011439, 0.18793717,
 ///         0.26099817, -0.33252268, -0.14385452, 0.19426531, 0.12370539, -0.00569986, -0.04653284, -0.21241471, 0.31252425,
 ///     ];
@@ -409,7 +409,7 @@ impl Display for ARSettings {
 ///         } );
 ///     assert_eq!(argmin, 0); // Index with smallest AIC value
 ///     // Coefficients test
-///     assert!((ar_result.model_result.intercept.unwrap() - 0.03128657003559562).abs() < TEST_ACCURACY);
+///     assert!((ar_result.model_result.intercept.intercept.unwrap() - 0.03128657003559562).abs() < TEST_ACCURACY);
 ///     assert!((ar_result.model_result.coefficients[0].coefficient - 0.02728593).abs() < TEST_ACCURACY);
 /// }
 /// ```
@@ -453,7 +453,7 @@ impl Display for ARSettings {
 ///         } );
 ///     assert_eq!(argmin, 0); // Index with smallest AIC value
 ///     // Coefficients test
-///     assert!((ar_result.model_result.intercept.unwrap() - 0.03128657003559562).abs() < TEST_ACCURACY);
+///     assert!((ar_result.model_result.intercept.intercept.unwrap() - 0.03128657003559562).abs() < TEST_ACCURACY);
 ///     assert!((ar_result.model_result.coefficients[0].coefficient - 0.02728593).abs() < TEST_ACCURACY);
 /// }
 /// ```
@@ -649,7 +649,7 @@ mod tests {
         assert_eq!(ar_result.order, order);
         assert_eq!(fc.unwrap().len(), order);
         // Coefficients test
-        assert!((ar_result.model_result.intercept.unwrap() - 0.034719354878670124).abs() < TEST_ACCURACY);
+        assert!((ar_result.model_result.intercept.intercept.unwrap() - 0.034719354878670124).abs() < TEST_ACCURACY);
         assert!((ar_result.model_result.coefficients[0].coefficient - 0.05102568).abs() < TEST_ACCURACY);
         assert!((ar_result.model_result.coefficients[1].coefficient - -0.25217789).abs() < TEST_ACCURACY);
         assert!((ar_result.model_result.coefficients[2].coefficient - 0.0873814).abs() < TEST_ACCURACY);
@@ -673,7 +673,7 @@ mod tests {
         assert!(ar_result.order <= max_lag);
         assert_eq!(ar_result.order, 16);
         // Coefficients test
-        assert!((ar_result.model_result.intercept.unwrap() - 0.017544077338390595).abs() < TEST_ACCURACY);
+        assert!((ar_result.model_result.intercept.intercept.unwrap() - 0.017544077338390595).abs() < TEST_ACCURACY);
         let coefs: Vec<f64> = vec![0.07144487, 0.07683892, 0.11094491, -0.11023364, -0.14995811, -0.05011439, 0.18793717,
             0.26099817, -0.33252268, -0.14385452, 0.19426531, 0.12370539, -0.00569986, -0.04653284, -0.21241471, 0.31252425,
         ];
@@ -710,7 +710,7 @@ mod tests {
             } );
         assert_eq!(argmin, 0); // Index with smallest AIC value
         // Coefficients test
-        assert!((ar_result.model_result.intercept.unwrap() - 0.03128657003559562).abs() < TEST_ACCURACY);
+        assert!((ar_result.model_result.intercept.intercept.unwrap() - 0.03128657003559562).abs() < TEST_ACCURACY);
         assert!((ar_result.model_result.coefficients[0].coefficient - 0.02728593).abs() < TEST_ACCURACY);
     }
 
@@ -742,7 +742,7 @@ mod tests {
             } );
         assert_eq!(argmin, 0); // Index with smallest AIC value
         // Coefficients test
-        assert!((ar_result.model_result.intercept.unwrap() - 0.03128657003559562).abs() < TEST_ACCURACY);
+        assert!((ar_result.model_result.intercept.intercept.unwrap() - 0.03128657003559562).abs() < TEST_ACCURACY);
         assert!((ar_result.model_result.coefficients[0].coefficient - 0.02728593).abs() < TEST_ACCURACY);
     }
 }
