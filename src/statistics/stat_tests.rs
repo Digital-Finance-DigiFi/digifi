@@ -105,7 +105,7 @@ impl Display for CointegrationResult {
 /// use digifi::statistics::{ConfidenceLevel, CointegrationResult, cointegration};
 ///
 /// #[cfg(feature = "sample_data")]
-/// fn test_capm() -> () {
+/// fn test_cointegration() -> () {
 ///     use digifi::utilities::SampleData;
 ///
 ///     // Get test data

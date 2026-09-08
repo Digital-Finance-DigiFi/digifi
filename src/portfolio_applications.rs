@@ -5,11 +5,17 @@
 
 
 // Re-Exports
-pub use self::portfolio_performance::{PortfolioPerformanceMetric, SharpeRatio, InformationRatio, TreynorRatio, JensensAlpha, SortinoRatio};
+pub use self::portfolio_performance::{
+    sortino_ratio, mar_ratio, profit_factor, common_sense_ratio,
+    PortfolioPerformanceMetric, SharpeRatio, InformationRatio, TreynorRatio, JensensAlpha, SortinoRatio, ModiglianiRiskAdjustedPerformance,
+};
 pub use self::portfolio_taxonomy::PortfolioTaxonomy;
-pub use self::risk_measures::{value_at_risk, expected_shortfall};
+pub use self::risk_measures::{risk_return_ratio, tail_ratio, value_at_risk, expected_shortfall};
 pub use self::utility_functions::{cara, crra};
-pub use self::portfolio_composition::{AssetReturnsType, PortfolioReturnsType, PortfolioOptimisationResult, EfficientFrontier, Asset, generate_portfolio, Portfolio};
+pub use self::portfolio_composition::{
+    AssetReturnsType, PortfolioReturnsType, PortfolioOptimisationResult, EfficientFrontier, PortfolioMetricsParameters, PortfolioSummary,
+    Asset, generate_portfolio, Portfolio,
+};
 
 
 pub mod portfolio_performance;
@@ -170,7 +176,7 @@ pub enum ReturnsMethod {
 /// Calculate the average return of returrns series.
 /// 
 /// # Input
-/// - `returns`: Price time series
+/// - `returns`: Array of returns
 /// - `method`: Method for computing the returns
 /// - `n_periods`: Number of periods used to estimate the average over (e.g., for daily prices n_periods=252 produces annualized average)
 /// 
@@ -179,7 +185,7 @@ pub enum ReturnsMethod {
 pub fn returns_average(returns: &Array1<f64>, method: &ReturnsMethod, n_periods: usize) -> Result<f64, DigiFiError> {
     match method {
         ReturnsMethod::ImpliedAverageReturn => {
-            let mean: f64 =  returns.mean().ok_or(DigiFiError::MeanCalculation { title: "Returns Average".to_owned(), series: "returns".to_owned(), })?;
+            let mean: f64 = returns.mean().ok_or(DigiFiError::MeanCalculation { title: "Returns Average".to_owned(), series: "returns".to_owned(), })?;
             Ok((1.0 + mean).powi(n_periods as i32) - 1.0)
         },
         ReturnsMethod::EstimatedFromTotalReturn => {

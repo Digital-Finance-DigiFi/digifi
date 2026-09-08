@@ -14,16 +14,64 @@ use crate::utilities::compare_len;
 
 /// Measure of the decline of the asset from its historical peak.
 /// 
+/// Drawdown = (Peak Value Before Current Time - Value at Current Time ) / Peak Value Before Current Time
+/// 
+/// # Input
+/// - `a`: Time series
+/// 
+/// # Output
+/// - Vector of drawdown (Denominated in %) of the time series
+/// 
+/// # LaTeX Formula
+/// - \\textit{DD}(t) = (max_{t\\in(0,T)}X(t) - X(T)) / max_{t\\in(0,T)}X(t)
+/// 
+/// # Links
+/// - Wikipedia: <https://en.wikipedia.org/wiki/Drawdown_(economics)>
+/// - Original Source: N/A
+pub fn drawdown(a: &Array1<f64>) -> Array1<f64> {
+    let mut max: f64 = 0.0;
+    let mut drawdown: Vec<f64> = Vec::with_capacity(a.len());
+    drawdown.push(max);
+    for v in a {
+        if max < *v { max = *v; }
+        drawdown.push(100.0 * (max - v) / max);
+    }
+    Array1::from_vec(drawdown)
+}
+
+
+/// Measure of the decline of the asset from its historical peak.
+/// 
+/// # Input
+/// - `a`: Time series
+/// 
+/// # Output
+/// - Average drawdown (denominated in %) of the time series
+/// 
+/// # LaTeX Formula
+/// - \\textit{AvDD}(t) = \\frac{1}{T}\\int^{T}_{0}DD(t)dt
+/// 
+/// # Links
+/// - Wikipedia: <https://en.wikipedia.org/wiki/Drawdown_(economics)>
+/// - Original Source: N/A
+pub fn average_drawdown(a: &Array1<f64>) -> Result<f64, DigiFiError> {
+    let drawdown: Array1<f64> = drawdown(a);
+    drawdown.mean().ok_or(DigiFiError::MeanCalculation { title: "Average Drawdown".to_owned(), series: "drawdown".to_owned(), })
+}
+
+
+/// Measure of the decline of the asset from its historical peak.
+/// 
 /// Maximum Drawdown = (Peak Value - Trough Value) / Peak Value
 /// 
 /// # Input
-/// - `asset_value`: Time series of asset value
+/// - `a`: Time series
 /// 
 /// # Output
-/// - Maximum drawdown of the asset value
+/// - Maximum drawdown (denominated in %) of the time series
 /// 
 /// # LaTeX Formula
-/// - \\textit{Maximum Drawdown} = \\frac{\\textit{Peak Value} - \\textit{Trough Value}}{\\textit{Peak Value}}
+/// - \\textit{MDD}(t) = max_{\\tau\\in(0,T)DD(\\tau)}
 /// 
 /// # Links
 /// - Wikipedia: <https://en.wikipedia.org/wiki/Drawdown_(economics)>
@@ -40,20 +88,9 @@ use crate::utilities::compare_len;
 /// 
 /// assert_eq!(max_dd, 100.0*2.0/104.0);
 /// ```
-pub fn maximum_drawdown(asset_value: &Array1<f64>) -> f64 {
-    let mut maximum_drawdown: f64 = 0.0;
-    let mut peak: f64 = asset_value[0];
-    // Selection of maximum drawdown candidates
-    for i in asset_value {
-        if peak < *i {
-            peak = *i;
-        }
-        let last_drawdown: f64 = 100.0 * (peak - *i) / peak;
-        if maximum_drawdown < last_drawdown {
-            maximum_drawdown = last_drawdown;
-        }
-    }
-    maximum_drawdown
+pub fn maximum_drawdown(a: &Array1<f64>) -> f64 {
+    let drawdown: Array1<f64> = drawdown(a);
+    drawdown.into_iter().fold(0.0, |mdd,v |   mdd.max(v) )
 }
 
 

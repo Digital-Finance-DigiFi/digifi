@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{fmt::Display, collections::HashMap};
 use ndarray::{Array1, Array2, Axis, arr1, concatenate};
 #[cfg(feature = "serde")]
 use serde::{Serialize, Deserialize};
@@ -6,13 +6,21 @@ use serde::{Serialize, Deserialize};
 use plotly::{Plot, Trace, Scatter, Layout, layout::Axis as PlotAxis, common::{Mode, Marker, MarkerSymbol, HoverInfo, color::NamedColor}};
 use crate::error::{DigiFiError, ErrorTitle};
 use crate::utilities::{
+    LARGE_TEXT_BREAK, SMALL_TEXT_BREAK,
     data_transformations::percent_change,
     loss_functions::{LossFunction, StraddleLoss},
     numerical_engines::{VectorNumericalMinimiser, NelderMead},
 };
-use crate::statistics::covariance;
-use crate::portfolio_applications::{ReturnsMethod, returns_average, AssetHistData, PortfolioInstrument};
-use crate::portfolio_applications::portfolio_performance::PortfolioPerformanceMetric;
+use crate::statistics;
+use crate::technical_indicators;
+use crate::portfolio_applications::{
+    ReturnsMethod, returns_average, AssetHistData, PortfolioInstrument,
+    portfolio_performance::{
+        sortino_ratio, mar_ratio, profit_factor, common_sense_ratio, PortfolioPerformanceMetric,
+        SharpeRatio, InformationRatio, TreynorRatio, JensensAlpha, ModiglianiRiskAdjustedPerformance,
+    },
+    risk_measures, utility_functions,
+};
 
 
 /// Type of asset returns calculation.
@@ -47,10 +55,11 @@ pub struct PortfolioOptimisationResult {
     pub expected_return: f64,
     /// Portfolio standard deviation
     pub std: f64,
+    /// Portfolio summary
+    pub portfolio_summary: PortfolioSummary,
 }
 
 impl PortfolioOptimisationResult {
-
     /// Returns a list of asset names as a `String`.
     pub fn assets_names_string(&self) -> String {
         let mut asset_names: String = String::from("[");
@@ -111,6 +120,111 @@ impl EfficientFrontier {
 }
 
 
+#[derive(Clone, Copy, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+/// Parameters for computing portfolio summary metrics.
+pub struct PortfolioMetricsParameters {
+    // Overlapping
+    pub initial_investment: Option<f64>,
+    // Performance
+    pub rf: Option<f64>,
+    pub benchmark_sharpe_ratio: Option<f64>,
+    pub expected_market_return: Option<f64>,
+    pub std_market_return: Option<f64>,
+    pub theoretical_portfolio_beta: Option<f64>,
+    pub target_portfolio_return: Option<f64>,
+    // Risk measures
+    pub alpha: Option<f64>,
+    // Utility
+    pub absolute_risk_aversion: Option<f64>,
+    pub relative_risk_aversion: Option<f64>,
+}
+
+
+#[derive(Clone, Copy, Debug, Default)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+/// Metrics that summarise portfolio risk and performance.
+pub struct PortfolioSummary {
+    // Basic statistics
+    pub mean_returns: Option<f64>,
+    pub std_returns: Option<f64>,
+    pub skewness_returns: Option<f64>,
+    pub kurtosis_returns: Option<f64>,
+    pub p95_returns: Option<f64>,
+    pub p5_returns: Option<f64>,
+    // Performance statistics
+    pub sharpe_ratio: Option<f64>,
+    pub information_ratio: Option<f64>,
+    pub treynor_ratio: Option<f64>,
+    pub jensens_alpha: Option<f64>,
+    pub sortino_ratio: Option<f64>,
+    pub m2: Option<f64>,
+    pub mar_ratio: Option<f64>,
+    pub profit_factor: Option<f64>,
+    pub common_sense_ratio: Option<f64>,
+    // Risk statistics
+    pub downside_risk: Option<f64>,
+    pub average_drawdown: Option<f64>,
+    pub maximum_drawdown: Option<f64>,
+    pub var_normal: Option<f64>,
+    pub var_lognormal: Option<f64>,
+    pub es_normal: Option<f64>,
+    pub es_lognormal: Option<f64>,
+    pub risk_return_ratio: Option<f64>,
+    pub tail_ratio: Option<f64>,
+    // Utility statistics
+    pub cara: Option<f64>,
+    pub crra: Option<f64>
+}
+
+impl Display for PortfolioSummary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let result: String = LARGE_TEXT_BREAK.to_owned()
+            + "Portfolio Summary\n"
+            + LARGE_TEXT_BREAK
+            + "\tBasis Statistics\n"
+            + SMALL_TEXT_BREAK
+            + &format!("\tMean (Returns): {}\n", self.mean_returns.unwrap_or(f64::NAN))
+            + &format!("\tStandard Deviation (Returns): {}\n", self.std_returns.unwrap_or(f64::NAN))
+            + &format!("\tSkewness (Returns): {}\n", self.skewness_returns.unwrap_or(f64::NAN))
+            + &format!("\tKurtosis (Returns): {}\n", self.kurtosis_returns.unwrap_or(f64::NAN))
+            + &format!("\t95th Percentile (Returns): {}\n", self.p95_returns.unwrap_or(f64::NAN))
+            + &format!("\t5th Percentile (Returns): {}\n", self.p5_returns.unwrap_or(f64::NAN))
+            + LARGE_TEXT_BREAK
+            + "\tPerformance Statistics\n"
+            + SMALL_TEXT_BREAK
+            + &format!("\tSharpe Ratio: {}\n", self.sharpe_ratio.unwrap_or(f64::NAN))
+            + &format!("\tInformation Ratio: {}\n", self.information_ratio.unwrap_or(f64::NAN))
+            + &format!("\tTreynor Ratio: {}\n", self.treynor_ratio.unwrap_or(f64::NAN))
+            + &format!("\tJensen's Alpha: {}\n", self.jensens_alpha.unwrap_or(f64::NAN))
+            + &format!("\tSortino Ratio: {}\n", self.sortino_ratio.unwrap_or(f64::NAN))
+            + &format!("\tModigliani Risk-Adjusted Performance (M2): {}\n", self.m2.unwrap_or(f64::NAN))
+            + &format!("\tMAR Ratio: {}\n", self.mar_ratio.unwrap_or(f64::NAN))
+            + &format!("\tProfit Factor: {}\n", self.profit_factor.unwrap_or(f64::NAN))
+            + &format!("\tCommon Sense Ratio: {}\n", self.common_sense_ratio.unwrap_or(f64::NAN))
+            + LARGE_TEXT_BREAK
+            + "\tRisk Statistics\n"
+            + SMALL_TEXT_BREAK
+            + &format!("\tDownside Risk (Returns): {}\n", self.downside_risk.unwrap_or(f64::NAN))
+            + &format!("\tAverage Drawdown (AvDD): {}\n", self.average_drawdown.unwrap_or(f64::NAN))
+            + &format!("\tMaximum Drawdown (MDD): {}\n", self.maximum_drawdown.unwrap_or(f64::NAN))
+            + &format!("\tV@R (Normally Distributed Returns): {}\n", self.var_normal.unwrap_or(f64::NAN))
+            + &format!("\tV@R (Log-Normally Distributed Returns): {}\n", self.var_lognormal.unwrap_or(f64::NAN))
+            + &format!("\tExpected Shortfall (Normally Distributed Returns): {}\n", self.es_normal.unwrap_or(f64::NAN))
+            + &format!("\tExpected Shortfall (Log-Normally Distributed Returns): {}\n", self.es_lognormal.unwrap_or(f64::NAN))
+            + &format!("\tRisk-Return Ratio (RRR): {}\n", self.risk_return_ratio.unwrap_or(f64::NAN))
+            + &format!("\tTail Ratio: {}\n", self.tail_ratio.unwrap_or(f64::NAN))
+            + LARGE_TEXT_BREAK
+            + "\tUtility Statistics\n"
+            + SMALL_TEXT_BREAK
+            + &format!("\tConstant Absolute Risk Aversion (CARA): {}\n", self.cara.unwrap_or(f64::NAN))
+            + &format!("\tConstant Relative Risk Aversion (CRRA): {}\n", self.crra.unwrap_or(f64::NAN))
+            + LARGE_TEXT_BREAK;
+        write!(f, "{}", result)
+    }
+}
+
+
 #[derive(Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 /// Describes an asset inside a portfolio.
@@ -157,14 +271,14 @@ impl ErrorTitle for Asset {
 /// - `Portfolio` struct
 pub fn generate_portfolio(
     financial_instruments: Vec<impl PortfolioInstrument>, n_periods: Option<usize>, returns_method: Option<ReturnsMethod>,
-    performance_metric: Box<dyn PortfolioPerformanceMetric>
+    performance_metric: Box<dyn PortfolioPerformanceMetric>, portfolio_metrics_parameters: Option<PortfolioMetricsParameters>,
 ) -> Result<Portfolio, DigiFiError> {
     let mut assets: HashMap<String, Asset>  = HashMap::<String, Asset>::new();
     let weight: f64 = 1.0 / financial_instruments.len() as f64;
     for fi in financial_instruments {
         assets.insert(fi.asset_name(), Asset { hist_data: fi.historical_data().clone(), weight });
     }
-    Portfolio::build(assets, None, n_periods, returns_method, performance_metric)
+    Portfolio::build(assets, None, n_periods, returns_method, performance_metric,  portfolio_metrics_parameters)
 }
 
 
@@ -201,7 +315,7 @@ pub fn generate_portfolio(
 ///     let performance_metric: Box<SharpeRatio> = Box::new(SharpeRatio { rf: 0.02 });
 ///
 ///     // Portfolio definition and optimisation
-///     let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric).unwrap();
+///     let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric, None).unwrap();
 ///     let max_sr: PortfolioOptimisationResult = portfolio.maximise_performance(Some(1_000), Some(10_000)).unwrap();
 ///
 ///     assert!((max_sr.performance_score - 2.010620260010254).abs() < TEST_ACCURACY);
@@ -235,7 +349,7 @@ pub fn generate_portfolio(
 ///     let performance_metric: Box<SharpeRatio> = Box::new(SharpeRatio { rf: 0.02 });
 ///
 ///     // Portfolio definition and optimisation
-///     let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric).unwrap();
+///     let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric, None).unwrap();
 ///     let min_std: PortfolioOptimisationResult = portfolio.minimise_std(Some(1_000), Some(10_000)).unwrap();
 ///
 ///     assert!((min_std.performance_score - 1.1159801330821704).abs() < TEST_ACCURACY);
@@ -269,7 +383,7 @@ pub fn generate_portfolio(
 ///     let performance_metric: Box<SharpeRatio> = Box::new(SharpeRatio { rf: 0.02 });
 ///
 ///     // Portfolio definition and optimisation
-///     let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric).unwrap();
+///     let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric, None).unwrap();
 ///     let frontier: EfficientFrontier = portfolio.efficient_frontier(30, Some(1_000), Some(10_000)).unwrap();
 ///
 ///     for point in &frontier.frontier {
@@ -293,6 +407,8 @@ pub struct Portfolio {
     returns_method: ReturnsMethod,
     /// Performance metric used to optimised the weights of the protfolio
     performance_metric: Box<dyn PortfolioPerformanceMetric>,
+    /// Parameters for computing portfolio summary metrics
+    portfolio_metrics_parameters: Option<PortfolioMetricsParameters>,
 }
 
 impl Portfolio {
@@ -311,7 +427,7 @@ impl Portfolio {
     /// - Returns an error if the sum of portfolio weights is not equal to `1` (Subject to `rounding_error_tol`).
     pub fn build(
         assets: HashMap<String, Asset>, rounding_error_tol: Option<f64>, n_periods: Option<usize>, returns_method: Option<ReturnsMethod>,
-        performance_metric: Box<dyn PortfolioPerformanceMetric>
+        performance_metric: Box<dyn PortfolioPerformanceMetric>, portfolio_metrics_parameters: Option<PortfolioMetricsParameters>,
     ) -> Result<Self, DigiFiError> {
         let rounding_error_tol: f64 = match rounding_error_tol { Some(v) => v, None => 0.001 };
         let mut assets_: Vec<AssetHistData> = Vec::<AssetHistData>::new();
@@ -341,7 +457,9 @@ impl Portfolio {
         Self::validate_and_clean_weights(&mut weights, rounding_error_tol)?;
         let n_periods: usize = match n_periods { Some(v) => v, None => 252, };
         let returns_method: ReturnsMethod = match returns_method { Some(v) => v, None => ReturnsMethod::EstimatedFromTotalReturn };
-        Ok(Self { assets_names, assets: assets_, weights, rounding_error_tol, n_periods, returns_method, performance_metric, })
+        Ok(Self {
+            assets_names, assets: assets_, weights, rounding_error_tol, n_periods, returns_method, performance_metric, portfolio_metrics_parameters,
+        })
     }
 
     /// Returns the names of the assets in portfolio.
@@ -464,6 +582,18 @@ impl Portfolio {
         Ok(())
     }
 
+    /// Changes the performance metric of the portfolio.
+    /// 
+    /// # Input
+    /// - `performance_metric`: New performance metric for the portfolio
+    pub fn change_performance_metric(&mut self, performance_metric: Box<dyn PortfolioPerformanceMetric>) -> () {
+        self.performance_metric =  performance_metric;
+    }
+
+    pub fn change_portfolio_metrics_parameters(&mut self, portfolio_metrics_parameters: PortfolioMetricsParameters) -> () {
+        self.portfolio_metrics_parameters = Some(portfolio_metrics_parameters);
+    }
+
     fn predictable_income_to_return(price: &Array1<f64>, predictable_income: &Array1<f64>) -> Array1<f64> {
         predictable_income / price
     }
@@ -476,7 +606,7 @@ impl Portfolio {
     /// # Output
     /// - Time series of asset returns (Regular or weighted)
     pub fn asset_returns(&self, asset_returns_type: &AssetReturnsType) -> Vec<Array1<f64>> {
-        let mut returns: Vec<Array1<f64>> = Vec::<Array1<f64>>::new();
+        let mut returns: Vec<Array1<f64>> = Vec::with_capacity(self.assets.len());
         for a in &self.assets {
             let extra_returns: Array1<f64> = Self::predictable_income_to_return(&a.price_array, &a.predictable_income);
             let returns_: Array1<f64> = percent_change(&a.price_array);
@@ -484,13 +614,10 @@ impl Portfolio {
             let returns_: Array1<f64> = concatenate![Axis(0), Array1::from_vec(vec![0.0]), returns_];
             returns.push(returns_ + extra_returns);
         }
-        match asset_returns_type {
-            AssetReturnsType::ReturnsOfAssets => (),
-            AssetReturnsType::WeightedReturnsOfAssets => {
-                for i in 0..self.weights.len() {
-                    returns[i] *= self.weights[i];
-                }
-            },
+        if let AssetReturnsType::WeightedReturnsOfAssets = asset_returns_type {
+            for i in 0..self.weights.len() {
+                returns[i] *= self.weights[i];
+            }
         }
         returns
     }
@@ -543,7 +670,7 @@ impl Portfolio {
         for i in 0..n_assets {
             for j in 0..n_assets {
                 if i <= j {
-                    let cov: f64 = covariance(&asset_returns[i], &asset_returns[j], 0)? * n_periods;
+                    let cov: f64 = statistics::covariance(&asset_returns[i], &asset_returns[j], 0)? * n_periods;
                     cov_matrix[i][j] = cov;
                     cov_matrix[j][i] = cov;
                 }
@@ -565,6 +692,17 @@ impl Portfolio {
         Ok((&weights.t().dot(&proxy)).sqrt())
     }
 
+
+    /// Calculate the downside risk of the portfolio.
+    /// 
+    /// # Output
+    /// - Downside risk (i.e., semideviation of portfolio returns)
+    pub fn downside_risk(&self) -> Result<f64, DigiFiError> {
+        let portfolio_returns_type: PortfolioReturnsType = PortfolioReturnsType::PortfolioReturns;
+        let portfolio_returns: Array1<f64> = self.portfolio_returns(&portfolio_returns_type);
+        statistics::semideviation(&portfolio_returns)
+    }
+
     /// Computes the performance of the portfolio for a given performance metric.
     ///
     /// # Output
@@ -573,6 +711,75 @@ impl Portfolio {
         let mean_returns: f64 = self.mean_return()?;
         let std_returns: f64 = self.standard_deviation()?;
         Ok(self.performance_metric.performance(mean_returns, std_returns))
+    }
+
+    /// Computes the metrics that summarise portfolio risk and performance.
+    ///
+    /// # Output
+    /// - Portfolio summary
+    pub fn portfolio_summary(&self) -> Result<PortfolioSummary, DigiFiError> {
+        let pmp: PortfolioMetricsParameters = self.portfolio_metrics_parameters.unwrap_or(PortfolioMetricsParameters::default());
+        let mut summary: PortfolioSummary = PortfolioSummary::default();
+        let returns: Array1<f64> = self.portfolio_returns(&PortfolioReturnsType::PortfolioReturns);
+        let mut prices: Array1<f64> = returns.clone();
+        prices.accumulate_axis_inplace(Axis(0), |&prev, curr| { *curr *= prev });
+        let s_0: f64 = pmp.initial_investment.unwrap_or(1.0);
+        prices *= s_0;
+        let nav: Array1<f64> = &prices - s_0;
+        // Overlapping statistics
+        let mean_returns: f64 = self.mean_return()?;
+        let std_returns: f64 = self.standard_deviation()?;
+        // Basic statistics
+        summary.mean_returns = Some(mean_returns);
+        summary.std_returns = Some(std_returns);
+        summary.skewness_returns = Some(statistics::skewness(&returns)?);
+        summary.kurtosis_returns = Some(statistics::kurtosis(&returns)?);
+        summary.p95_returns = Some(statistics::percentile(&returns, 95.0)?);
+        summary.p5_returns = Some(statistics::percentile(&returns, 5.0)?);
+        // Performance statistics
+        if let Some(rf) = pmp.rf {
+            summary.sharpe_ratio = Some(SharpeRatio {  rf, }.performance(mean_returns, std_returns));
+        }
+        if let (Some(rf), Some(benchmark_sharpe_ratio)) = (pmp.rf, pmp.benchmark_sharpe_ratio) {
+            summary.information_ratio = Some(InformationRatio { rf, benchmark_sharpe_ratio }.performance(mean_returns, std_returns));
+        };
+        if let (Some(rf), Some(expected_market_return)) = (pmp.rf, pmp.expected_market_return) {
+            summary.treynor_ratio = Some(TreynorRatio { rf, expected_market_return, }.performance(mean_returns, std_returns));
+        }
+        if let (Some(rf), Some(theoretical_portfolio_beta), Some(expected_market_return)) = (pmp.rf, pmp.theoretical_portfolio_beta, pmp.expected_market_return) {
+            summary.jensens_alpha = Some(JensensAlpha { rf, theoretical_portfolio_beta, expected_market_return, }.performance(mean_returns, std_returns));
+        }
+        if let Some(target_return) = pmp.target_portfolio_return {
+            summary.sortino_ratio = Some(sortino_ratio(&returns, target_return, self.n_periods)?);
+        }
+        if let (Some(rf), Some(std_market_return)) = (pmp.rf, pmp.std_market_return) {
+            summary.m2 = Some(ModiglianiRiskAdjustedPerformance { rf,  std_market_return, }.performance(mean_returns, std_returns));
+        }
+        summary.mar_ratio = Some(mar_ratio(&returns, self.n_periods)?);
+        summary.profit_factor = Some(profit_factor(&returns));
+        summary.common_sense_ratio = Some(common_sense_ratio(&returns)?);
+        // Risk statistics
+        summary.downside_risk = Some(statistics::semideviation(&returns)?);
+        summary.average_drawdown = Some(technical_indicators::average_drawdown(&nav)?);
+        summary.maximum_drawdown = Some(technical_indicators::maximum_drawdown(&nav));
+        if let Some(alpha) = pmp.alpha {
+            let norm_dist: statistics::NormalDistribution = statistics::NormalDistribution::build(mean_returns, std_returns)?;
+            let lognorm_dist: statistics::LogNormalDistribution = statistics::LogNormalDistribution::build(mean_returns, std_returns)?;
+            summary.var_normal = Some(risk_measures::value_at_risk(alpha, &norm_dist)?);
+            summary.var_lognormal = Some(risk_measures::value_at_risk(alpha, &lognorm_dist)?);
+            summary.es_normal = Some(risk_measures::expected_shortfall(alpha, &norm_dist)?);
+            summary.es_lognormal = Some(risk_measures::expected_shortfall(alpha, &lognorm_dist)?);
+        }
+        summary.risk_return_ratio = Some(risk_measures::risk_return_ratio(&prices));
+        summary.tail_ratio = Some(risk_measures::tail_ratio(&returns)?);
+        // Utility statistics
+        if let (Some(wealth), Some(absolute_risk_aversion)) = (prices.last(), pmp.absolute_risk_aversion) {
+            summary.cara = Some(utility_functions::cara(*wealth, absolute_risk_aversion));
+        }
+        if let (Some(wealth), Some(relative_risk_aversion)) = (prices.last(), pmp.relative_risk_aversion) {
+            summary.crra = Some(utility_functions::crra(*wealth, relative_risk_aversion));
+        }
+        Ok(summary)
     }
 
     /// Finds the portfolio that optimises the performance metric.
@@ -600,7 +807,10 @@ impl Portfolio {
         let performance: f64 = self.performance()?;
         let expected_return: f64 = self.mean_return()?;
         let std: f64 = self.standard_deviation()?;
-        Ok(PortfolioOptimisationResult { performance_score: performance, weights: self.weights.clone(), assets_names: self.assets_names.clone(), expected_return, std })
+        Ok(PortfolioOptimisationResult {
+            performance_score: performance, weights: self.weights.clone(), assets_names: self.assets_names.clone(), expected_return, std,
+            portfolio_summary: self.portfolio_summary()?,
+        })
     }
 
     /// Find portfolio with lowest standard deviation.
@@ -626,7 +836,10 @@ impl Portfolio {
         let performance: f64 = self.performance()?;
         let expected_return: f64 = self.mean_return()?;
         let std: f64 = self.standard_deviation()?;
-        Ok(PortfolioOptimisationResult { performance_score: performance, weights: self.weights.clone(), assets_names: self.assets_names.clone(), expected_return, std })
+        Ok(PortfolioOptimisationResult {
+            performance_score: performance, weights: self.weights.clone(), assets_names: self.assets_names.clone(), expected_return, std,
+            portfolio_summary: self.portfolio_summary()?,
+        })
     }
 
     /// Find risk level on the efficient frontier for a given target return.
@@ -658,7 +871,8 @@ impl Portfolio {
         let expected_return: f64 = self.mean_return()?;
         let std: f64 = self.standard_deviation()?;
         Ok(PortfolioOptimisationResult {
-            performance_score: performance, weights: self.weights.clone(), assets_names: self.assets_names.clone(), expected_return, std
+            performance_score: performance, weights: self.weights.clone(), assets_names: self.assets_names.clone(), expected_return, std,
+            portfolio_summary: self.portfolio_summary()?,
         })
     }
 
@@ -726,7 +940,7 @@ impl ErrorTitle for Portfolio {
 ///     let performance_metric: Box<SharpeRatio> = Box::new(SharpeRatio { rf: 0.02 });
 ///
 ///     // Portfolio definition and optimisation
-///     let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric).unwrap();
+///     let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric, None).unwrap();
 ///     let frontier: EfficientFrontier = portfolio.efficient_frontier(30, Some(1_000), Some(10_000)).unwrap();
 ///
 ///     // Efficient frontier plot
@@ -812,7 +1026,7 @@ mod tests {
         }
         let performance_metric: Box<SharpeRatio> = Box::new(SharpeRatio { rf: 0.02 });
         // Portfolio definition and optimisation
-        let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric).unwrap();
+        let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric, None).unwrap();
         let max_sr: PortfolioOptimisationResult = portfolio.maximise_performance(Some(1_000), Some(10_000)).unwrap();
         assert!((max_sr.performance_score - 2.010620260010254).abs() < TEST_ACCURACY);
         assert!((max_sr.expected_return - 0.7005606636574792).abs() < TEST_ACCURACY);
@@ -833,7 +1047,7 @@ mod tests {
         }
         let performance_metric: Box<SharpeRatio> = Box::new(SharpeRatio { rf: 0.02 });
         // Portfolio definition and optimisation
-        let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric).unwrap();
+        let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric, None).unwrap();
         let min_std: PortfolioOptimisationResult = portfolio.minimise_std(Some(1_000), Some(10_000)).unwrap();
         assert!((min_std.performance_score - 1.1159801330821704).abs() < TEST_ACCURACY);
         assert!((min_std.expected_return - 0.22963237821918314).abs() < TEST_ACCURACY);
@@ -854,7 +1068,7 @@ mod tests {
         }
         let performance_metric: Box<SharpeRatio> = Box::new(SharpeRatio { rf: 0.02 });
         // Portfolio definition and optimisation
-        let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric).unwrap();
+        let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric, None).unwrap();
         let frontier: EfficientFrontier = portfolio.efficient_frontier(30, Some(1_000), Some(10_000)).unwrap();
         for point in &frontier.frontier {
             assert!(point.performance_score <= frontier.max_performance.performance_score);
@@ -880,7 +1094,7 @@ mod tests {
         }
         let performance_metric: Box<SharpeRatio> = Box::new(SharpeRatio { rf: 0.02 });
         // Portfolio definition and optimisation
-        let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric).unwrap();
+        let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric, None).unwrap();
         let frontier: EfficientFrontier = portfolio.efficient_frontier(30, Some(1_000), Some(10_000)).unwrap();
         // Efficient frontier plot
         let plot: Plot = plot_efficient_frontier(frontier);

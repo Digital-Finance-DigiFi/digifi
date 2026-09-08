@@ -256,3 +256,45 @@ impl LossFunction for StraddleLoss {
         Ok(zip(observations, predictions).fold(0.0, |sum, (o, p)| { sum + 2.0 * (p.borrow() / o.borrow() - 1.0).abs() } ) / len)
     }
 }
+
+
+/// Measures an error between paired observations (Usually, empirical observations vs simulated observations).
+///
+/// # LaTeX Formula
+/// - Loss = 2\\times\\textit{Proportion of Matching Predictions} - 1
+///
+/// # Links
+/// - Wikipedia: <https://en.wikipedia.org/wiki/Information_coefficient>
+/// - Original Source: <https://www.investopedia.com/terms/i/information-coefficient.asp>
+pub struct InformationCoefficient;
+
+impl LossFunction for InformationCoefficient {
+    fn loss(&self, observation: f64, prediction: f64) -> f64 {
+        if observation == prediction { 1.0 } else { -1.0 }
+    }
+
+    /// Measures an error between observed and predicted values.
+    ///
+    /// # Input
+    /// - `observations`: An iterator of observed/empirical values
+    /// - `predictions`: An iterator of values predicted by the model
+    ///
+    /// # Output
+    /// - Error/loss
+    ///
+    /// # Errors
+    /// - Returns an error if the lengths of `observations` and `predictions` do not coincide.
+    fn loss_iter<T, I>(&self, observations: T, predictions: T) -> Result<f64, DigiFiError>
+    where
+        T: Iterator<Item = I> + ExactSizeIterator,
+        I: Borrow<f64>,
+    {
+        compare_len(&observations, &predictions, "observations", "predictions")?;
+        let len: f64 = observations.len() as f64;
+        let n_matching: f64 = zip(observations, predictions).fold(0.0, |mut n, (o, p)| {
+            if o.borrow() == p.borrow() { n += 1.0; }
+            n
+        } );
+        Ok(2.0 * n_matching / len - 1.0)
+    }
+}

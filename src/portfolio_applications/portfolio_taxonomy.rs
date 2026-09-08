@@ -42,7 +42,7 @@ impl PortfolioTaxonomy for Portfolio {
     ///     let performance_metric: Box<SharpeRatio> = Box::new(SharpeRatio { rf: 0.02 });
     ///
     ///     // Portfolio definition and optimisation
-    ///     let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric).unwrap();
+    ///     let mut portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric, None).unwrap();
     ///
     ///     // Minimal-spanning tree
     ///     let (asset_names, distance_matrix) = portfolio.minimal_spanning_tree(&MSTDistance::MantegnaDistance).unwrap();
@@ -103,7 +103,7 @@ mod tests {
         }
         let performance_metric: Box<SharpeRatio> = Box::new(SharpeRatio { rf: 0.02 });
         // Portfolio definition
-        let portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric).unwrap();
+        let portfolio: Portfolio = Portfolio::build(assets, None, None, None, performance_metric, None).unwrap();
         // Minimal-spanning tree
         let (asset_names, distance_matrix) = portfolio.minimal_spanning_tree(&MSTDistance::MantegnaDistance).unwrap();
         println!("Asset Names: {:?}", asset_names);

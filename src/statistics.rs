@@ -364,6 +364,53 @@ pub fn kurtosis(array: &Array1<f64>) -> Result<f64, DigiFiError> {
 }
 
 
+/// Computes the semivariance of a given data array. Semivariance is the variance of all entries in the array which are smaller than the mean of the array.
+/// 
+/// # Input
+/// - `array`: An array for which the semivariance is to be calculated
+/// 
+/// # Output
+/// - Semivariance of the given data
+/// 
+/// # LaTeX Formula
+/// - \\textit{Semivariance} = \\frac{1}{n}\\sum_{i;x_{i}<\\mu}(x_{i}-\\mu)^{2}
+/// 
+/// # Links
+/// - Wikipedia: <https://en.wikipedia.org/wiki/Variance#Semivariance>
+/// - Original Source: N/A
+pub fn semivariance(array: &Array1<f64>) -> Result<f64, DigiFiError> {
+    let error_title: String = String::from("Semivariance");
+    if array.len() <= 1 {
+        return Err(DigiFiError::ValidationError { title: error_title, details: "The length of `array` must be at least `2`.".to_owned(), });
+    }
+    let mean: f64 = match array.mean() {
+        Some(v) => v,
+        None => return Err(DigiFiError::MeanCalculation { title: error_title, series: "array".to_owned(), }),
+    };
+    let array_less_than_mean: Vec<f64> = array.iter().filter_map(|v|  if *v < mean { Some(*v) } else { None } ).collect();
+    Ok(Array1::from_vec(array_less_than_mean).std(0.0))
+}
+
+
+/// Computes the semideviation of a given data array. semideviation is the standard deviation of all entries in the array which are smaller than the mean of the array.
+/// 
+/// # Input
+/// - `array`: An array for which the semideviation is to be calculated
+/// 
+/// # Output
+/// - Semideviation of the given data
+/// 
+/// # LaTeX Formula
+/// - \\textit{Semivariance} = \\sqrt{\\frac{1}{n}\\sum_{i;x_{i}<\\mu}(x_{i}-\\mu)^{2}}
+/// 
+/// # Links
+/// - Wikipedia: <https://en.wikipedia.org/wiki/Variance#Semivariance>
+/// - Original Source: N/A
+pub fn semideviation(array: &Array1<f64>) -> Result<f64, DigiFiError> {
+    Ok(semivariance(array)?.sqrt())
+}
+
+
 /// Changes the period for which the standard deviation applies by multiplying standard deviation by factor `sqrt(n)`.
 /// 
 /// Note: This is useful when you want to obtain estimated standard deviation for large period of time from data that is high frequency
@@ -418,6 +465,56 @@ pub fn pearson_correlation(array_1: &Array1<f64>, array_2: &Array1<f64>, ddof: u
     let cov: f64 = covariance(array_1, array_2, ddof)?;
     let ddof: f64 = ddof as f64;
     Ok(cov / (array_1.std(ddof) * array_2.std(ddof)))
+}
+
+
+/// Score greater than a given percentage of all scores (or data point value) in a sample.
+/// 
+/// # Input
+/// - `a`: Sample data
+/// - `percentage`: Given percentage bound
+/// 
+/// # Output
+/// - Percentile of the sample at the given percentage
+/// 
+/// # Errors
+/// - Returns an error if the argument `percentage` is not in the range \[0, 100\].
+/// - Returns an error if the length of `a` is less than `2`.
+/// 
+/// # Links
+/// - Wikipedia: <https://en.wikipedia.org/wiki/Percentile>
+/// - Original Source: N/A
+/// 
+/// # Examples
+///
+/// ```rust
+/// use ndarray::{array, Array1};
+/// use digifi::statistics::percentile;
+///
+/// let array: Array1<f64> = array![0.1, 0.3, 0.5, 0.7, 0.9, 0.2, 0.4, 0.6, 0.8, 1.0];
+/// assert_eq!(0.3, percentile(&array, 20.0).unwrap())
+/// ```
+pub fn percentile(a: &Array1<f64>, percentage: f64) -> Result<f64, DigiFiError> {
+    let error_title: String =  String::from("Percentile");
+    let len: usize = a.len();
+    // Data validation
+    if percentage < 0.0 || 100.0 < percentage {
+        return Err(DigiFiError::ValidationError {
+            title: error_title.clone(),
+            details: "The argument `percentage` must be in the range `[0, 100]`.".to_owned()
+        });
+    }
+    if len < 2 {
+        return Err(DigiFiError::ParameterConstraint {
+            title: "Percentile".to_owned(),
+            constraint: "The array must be at least of length `2`.".to_owned(),
+        });
+    }
+    // Sorting
+    let mut sorted: Vec<f64> = a.to_vec();
+    sorted.sort_by(|v, u| v.partial_cmp(u).unwrap());
+    let index: usize = (percentage / 100.0 * (len as f64 - 1.0)).round() as usize;
+    Ok(sorted[index])
 }
 
 
@@ -699,6 +796,13 @@ mod tests {
         let array_1: Array1<f64> = Array1::from_vec(vec![1.0, -1.0]);
         let array_2: Array1<f64> = Array1::from_vec(vec![-1.0, 1.0]);
         assert!((pearson_correlation(&array_1, &array_2, 1).unwrap() + 1.0).abs() < TEST_ACCURACY);
+    }
+
+    #[test]
+    fn unit_test_percentile() -> () {
+        use crate::statistics::percentile;
+        let array: Array1<f64> = array![0.1, 0.3, 0.5, 0.7, 0.9, 0.2, 0.4, 0.6, 0.8, 1.0];
+        assert_eq!(0.3, percentile(&array, 20.0).unwrap())
     }
 
     #[test]
