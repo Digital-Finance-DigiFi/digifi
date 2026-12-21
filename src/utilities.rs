@@ -14,7 +14,7 @@ pub use self::numerical_engines::{
 pub use self::loss_functions::{LossFunction, MSE, MAE, MSLE, MLE, SSE, StraddleLoss, InformationCoefficient};
 pub use self::data_transformations::{
     min_max_scaling, percent_change, log_return_transformation, differencing, rank_transformation, unit_vector_normalization,
-    TransformationType, DataTransformations,
+    TransformationType, PostTransformationFilter, DataTransformations,
 };
 pub use self::time_value_utils::{
     CompoundingType, present_value, net_present_value, future_value, internal_rate_of_return, real_interest_rate,

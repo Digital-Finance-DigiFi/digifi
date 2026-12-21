@@ -447,7 +447,7 @@ impl LinearRegressionAnalysis {
         if self.settings.enable_t_test {
             if let Some(v) = &self.settings.t_test_h0s {
                 if v.len() != fc.ddof() {
-                    return Err(DigiFiError::UnmatchingLength { array_1: "feature collection".to_owned(), array_2: "t_test_h0s".to_owned(), });
+                    return Err(DigiFiError::UnmatchingLength { array_1: "feature collection's DDoF".to_owned(), array_2: "t_test_h0s".to_owned(), });
                 }
             }
         }

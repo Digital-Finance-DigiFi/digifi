@@ -145,6 +145,56 @@ pub fn sma(price_array: &Array1<f64>, period: usize) -> Result<SMA, DigiFiError>
 
 #[derive(Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+/// Weighted Moving Average (SMWMA) data.
+pub struct WMA {
+    /// Size of the rolling window for the WMA
+    pub period: usize,
+    /// An array of WMA readings
+    pub wma: Array1<f64>,
+}
+
+
+/// Weighted Moving Average (WMA) describes the direction of the trend, and is computed using the mean over the certain window of readings,
+/// with more recent readings receiving a higher weight.
+/// 
+/// # Input
+/// - `price_array`: Array of prices
+/// - `period`: Size of the rolling window for the WMA
+/// 
+/// # Output
+/// - An array of WMA readings
+/// 
+/// # Links
+/// - Wikipedia: <https://en.wikipedia.org/wiki/Moving_average#Weighted_moving_average>
+/// - Original Source: N/A
+/// 
+/// # Examples
+/// 
+/// ```rust
+/// use ndarray::{Array1, s};
+/// use digifi::utilities::TEST_ACCURACY;
+/// use digifi::technical_indicators::{WMA, wma};
+/// 
+/// let price_array: Array1<f64> = Array1::from_vec(vec![10.0, 11.0, 12.0, 13.0, 11.0, 15.0]);
+/// let wma: WMA = wma(&price_array, 3);
+/// 
+/// assert!((wma.wma - Array1::from(vec![f64::NAN, f64::NAN, 68.0 / 6.0, 74.0 / 6.0, 71.0 / 6.0, 80.0 / 6.0])).slice(s![2..]).map(|v| v.abs() ).sum() < TEST_ACCURACY);
+/// ```
+pub fn wma(price_array: &Array1<f64>, period: usize) -> WMA {
+    let multiplier: Array1<f64> = Array1::from((1..=period).map(|v| v as f64 ).collect::<Vec<f64>>());
+    let weights_sum: f64 = multiplier.sum();
+    let mut wma: Vec<f64> = vec![f64::NAN; period - 1];
+    let windows = price_array.windows(period).to_owned();
+    for window in windows {
+        let weighted_window: Array1<f64> = &window * &multiplier;
+        wma.push(weighted_window.sum() / weights_sum);
+    }
+    WMA { period, wma: Array1::from_vec(wma) }
+}
+
+
+#[derive(Debug)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 /// Exponential Moving Average (SMA) data.
 pub struct EMA {
     /// Size of the rolling window for the EMA
@@ -639,7 +689,7 @@ pub fn obv(close_price: &Array1<f64>, volume: &Array1<f64>) -> Result<OBV, DigiF
 /// Plots moving average.
 ///
 /// # Input
-/// - `ma`: Moving average readings (e.g., SMA, EMA)
+/// - `ma`: Moving average readings (e.g., SMA, WMA, EMA)
 /// - `times`: Vector of times
 /// - `plot`: Plot (e.g., candlesticj chart) to which the moving average will be added as a trace (if `None`, then the new plot will be created)
 ///
@@ -991,6 +1041,14 @@ mod tests {
         let price_array: Array1<f64> = Array1::from_vec(vec![10.0, 11.0, 12.0, 13.0, 11.0, 15.0]);
         let sma: SMA = sma(&price_array, 3).unwrap();
         assert!((sma.sma - Array1::from_vec(vec![f64::NAN, f64::NAN, 11.0, 12.0, 12.0, 13.0])).slice(s![2..]).map(|v| v.abs() ).sum() < TEST_ACCURACY);
+    }
+
+    #[test]
+    fn unit_test_wma() -> () {
+        use crate::technical_indicators::{WMA, wma};
+        let price_array: Array1<f64> = Array1::from_vec(vec![10.0, 11.0, 12.0, 13.0, 11.0, 15.0]);
+        let wma: WMA = wma(&price_array, 3);
+        assert!((wma.wma - Array1::from(vec![f64::NAN, f64::NAN, 68.0 / 6.0, 74.0 / 6.0, 71.0 / 6.0, 80.0 / 6.0])).slice(s![2..]).map(|v| v.abs() ).sum() < TEST_ACCURACY);
     }
 
     #[test]

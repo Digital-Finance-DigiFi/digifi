@@ -5,6 +5,7 @@ use serde::{Serialize, Deserialize};
 use crate::error::DigiFiError;
 use crate::utilities::NUMERICAL_CORRECTION;
 use crate::statistics::n_choose_r;
+use crate::technical_indicators;
 
 
 /// General form of the min-max normalization where the array is normalized to the interval `\[a,b\]`.
@@ -261,12 +262,17 @@ pub fn unit_vector_normalization(x: Array1<f64>, p: usize) -> Array1<f64> {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 /// Type of data transformation that can be applied to an array of data.
 pub enum TransformationType {
-    MinMaxScaling {a: f64, b: f64},
+    MinMaxScaling { a: f64, b: f64 },
     PercentChange,
     LogReturnTransformation,
     Differencing { order: usize },
     RankTransformation,
     UnitVectorNormalization { p: usize },
+    Drawdown,
+    SimpleMovingAverage { period: usize },
+    WeightedMovingAverage { period: usize },
+    ExponentialMovingAverage { period: usize, smoothing: i32 },
+    RelativeStrengthIndex { period: usize },
     #[default]
     No,
 }
@@ -287,10 +293,36 @@ impl TransformationType {
             Self::Differencing { order } => differencing(data, *order)?,
             Self::RankTransformation => rank_transformation(data),
             Self::UnitVectorNormalization { p } => unit_vector_normalization(data.clone(), *p),
+            Self::Drawdown => technical_indicators::drawdown(data),
+            Self::SimpleMovingAverage { period } => technical_indicators::sma(data, *period)?.sma,
+            Self::WeightedMovingAverage { period } => technical_indicators::wma(data, *period).wma,
+            Self::ExponentialMovingAverage { period, smoothing } => technical_indicators::ema(data, *period, *smoothing)?.ema,
+            Self::RelativeStrengthIndex { period } => technical_indicators::rsi(data, *period, 30.0, 70.0)?.rsi,
             Self::No => data.clone(),
         };
         Ok(transformed_data)
     }
+}
+
+
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+/// Data filtering that is applied after the transformation, but before cropping the data.
+pub enum PostTransformationFilter {
+    /// Remove all `f64::NAN` values
+    RemoveNAN,
+    /// Remove all `f64::NAN`, `f64::INFINITY`, and `f64::NEG_INFINITY` values
+    RemoveAllUnprocessable,
+}
+
+impl PostTransformationFilter {
+    /// Function used inside `retain` method to keep the data that satisfies these criteria
+    fn filter_func(&self, v: &f64) -> bool {
+        match self {
+            Self::RemoveNAN => !v.is_nan(),
+            Self::RemoveAllUnprocessable => !v.is_nan() && !v.is_infinite(),
+        }
+    } 
 }
 
 
@@ -346,7 +378,7 @@ impl DataTransformations {
         }
     }
 
-    /// Utility that crops multiple arrays so that they are of the same length.
+    /// Utility that transforms and then crops multiple arrays so that they are of the same length.
     /// 
     /// Note: This utility is useful to apply after the data transforamtion has been performed on two or more arrays since some transformations return
     /// less data points than the origianl arrays before the transformation (e.g., Percent Change, Log Return, etc.).
@@ -354,6 +386,7 @@ impl DataTransformations {
     /// # Input
     /// - `data`: Collection of data arrays to be transformed
     /// - `transformation_types`: Transformation type that will be applied to data arrays
+    /// - `post_transformation_filter`: Filter that will be applied afterr the transformation but before cropping the data
     /// 
     /// # Errors
     /// - Returns an error if the length of `data` doe not match the length of `transformation_types`.
@@ -362,25 +395,29 @@ impl DataTransformations {
     /// 
     /// ```rust
     /// use ndarray::Array1;
-    /// use digifi::utilities::{TransformationType, DataTransformations};
+    /// use digifi::utilities::{TransformationType, PostTransformationFilter, DataTransformations};
     /// 
     /// let x1: Array1<f64> = Array1::from_vec(vec![-15.0, 3.0, 5.0, 16.0, 43.0]);
     /// let x2: Array1<f64> = Array1::from_vec(vec![26.0, 1.0, 5.0, -9.0, 13.0, 45.0, 12.0]);
-    /// let x3: Array1<f64> = Array1::from_vec(vec![36.0, 18.0, 5.0, 2.0, 60.0]);
+    /// let x3: Array1<f64> = Array1::from_vec(vec![36.0, 18.0, f64::NAN, 5.0, 2.0, 60.0]);
     /// let data: Vec<Array1<f64>> = vec![x1, x2, x3];
     /// 
     /// let tt: TransformationType = TransformationType::No;
     /// let transformation_types: Vec<TransformationType> = vec![tt.clone(), tt.clone(), tt.clone()];
+    /// let post_transformation_filter: Option<PostTransformationFilter> = Some(PostTransformationFilter::RemoveAllUnprocessable);
     /// 
-    /// let transformed_data: Vec<Array1<f64>> = DataTransformations::transformation_multiple(&data, &transformation_types).unwrap();
+    /// let transformed_data: Vec<Array1<f64>> = DataTransformations::transformation_multiple(&data, &transformation_types, post_transformation_filter).unwrap();
     /// 
     /// assert_eq!(transformed_data.len(), 3);
     /// assert_eq!(transformed_data[0].len(), 5);
     /// assert_eq!(transformed_data[1].len(), 5);
     /// assert_eq!(transformed_data[2].len(), 5);
     /// assert_eq!(transformed_data[1], Array1::from_vec(vec![5.0, -9.0, 13.0, 45.0, 12.0]));
+    /// assert_eq!(transformed_data[2], Array1::from_vec(vec![36.0, 18.0, 5.0, 2.0, 60.0]));
     /// ```
-    pub fn transformation_multiple(data: &Vec<Array1<f64>>, transformation_types: &Vec<TransformationType>) -> Result<Vec<Array1<f64>>, DigiFiError> {
+    pub fn transformation_multiple(
+        data: &Vec<Array1<f64>>, transformation_types: &Vec<TransformationType>, post_transformation_filter: Option<PostTransformationFilter>,
+    ) -> Result<Vec<Array1<f64>>, DigiFiError> {
         // Input validation
         if data.len() != transformation_types.len() {
             return Err(DigiFiError::UnmatchingLength { array_1: "data".to_owned(), array_2: "transformation_types".to_owned(), });
@@ -389,7 +426,14 @@ impl DataTransformations {
         // Data transformations
         let mut transformed_data: Vec<Array1<f64>> = vec![];
         for (d, t) in data.iter().zip(transformation_types.iter()) {
-            transformed_data.push(t.transformation(d)?);
+            let mut transformed_d: Array1<f64> = t.transformation(d)?;
+            // Applying the data filter after the transformation
+            if let Some(ptf) = post_transformation_filter {
+                let mut filtered_d: Vec<f64> = transformed_d.to_vec();
+                filtered_d.retain(|v| ptf.filter_func(v) );
+                transformed_d =  Array1::from(filtered_d);
+            }
+            transformed_data.push(transformed_d);
         }
         // Sync transformations
         // Find benchmark series with shortest length
@@ -404,7 +448,7 @@ impl DataTransformations {
             }
             shortest_index
         };
-        // Use shortest series as a benchmark to readjust the lengths of other transformed series
+        // Use shortest series as a benchmark to re-adjust the lengths of other transformed series
         for i in 0..transformed_data.len() {
             if i != shortest_series_index {
                 let len_diff: usize = transformed_data[i].len().checked_sub(transformed_data[shortest_series_index].len()).unwrap_or(0);
@@ -481,18 +525,20 @@ mod tests {
 
     #[test]
     fn unit_test_transformation_multiple() -> () {
-        use crate::utilities::data_transformations::{TransformationType, DataTransformations};
+        use crate::utilities::data_transformations::{TransformationType, PostTransformationFilter, DataTransformations};
         let x1: Array1<f64> = Array1::from_vec(vec![-15.0, 3.0, 5.0, 16.0, 43.0]);
         let x2: Array1<f64> = Array1::from_vec(vec![26.0, 1.0, 5.0, -9.0, 13.0, 45.0, 12.0]);
-        let x3: Array1<f64> = Array1::from_vec(vec![36.0, 18.0, 5.0, 2.0, 60.0]);
+        let x3: Array1<f64> = Array1::from_vec(vec![36.0, 18.0, f64::NAN, 5.0, 2.0, 60.0]);
         let data: Vec<Array1<f64>> = vec![x1, x2, x3];
         let tt: TransformationType = TransformationType::No;
         let transformation_types: Vec<TransformationType> = vec![tt.clone(), tt.clone(), tt.clone()];
-        let transformed_data: Vec<Array1<f64>> = DataTransformations::transformation_multiple(&data, &transformation_types).unwrap();
+        let post_transformation_filter: Option<PostTransformationFilter> = Some(PostTransformationFilter::RemoveAllUnprocessable);
+        let transformed_data: Vec<Array1<f64>> = DataTransformations::transformation_multiple(&data, &transformation_types, post_transformation_filter).unwrap();
         assert_eq!(transformed_data.len(), 3);
         assert_eq!(transformed_data[0].len(), 5);
         assert_eq!(transformed_data[1].len(), 5);
         assert_eq!(transformed_data[2].len(), 5);
         assert_eq!(transformed_data[1], Array1::from_vec(vec![5.0, -9.0, 13.0, 45.0, 12.0]));
+        assert_eq!(transformed_data[2], Array1::from_vec(vec![36.0, 18.0, 5.0, 2.0, 60.0]));
     }
 }

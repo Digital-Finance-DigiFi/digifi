@@ -1,6 +1,7 @@
 use std::borrow::Borrow;
 use ndarray::{Array1, Array2};
 use crate::error::{DigiFiError, ErrorTitle};
+use crate::utilities::data_transformations::{TransformationType, PostTransformationFilter, DataTransformations};
 
 
 #[derive(Debug, Default)]
@@ -192,6 +193,43 @@ impl FeatureCollection {
             false => self.len(),
         }
     }
+
+    /// Applies transformations to all features in the collection.
+    /// 
+    /// Note: Transformations are applied in the same order as the features are placed in the collection.
+    /// Transformations are not applied to the constant.
+    /// All features will be clipped to match the length of the shortest feature after the transformations have been applied.
+    /// 
+    /// # Input
+    /// - `transformation_types`: Transformation types to apply to the features
+    /// - `post_transformation_filter`: Filter that will be applied afterr the transformation but before cropping the data
+    /// 
+    /// # Errors
+    /// - Returns an error if the lengths of feature collection and `transformation_types` do not coincide.
+    /// 
+    /// # Examples
+    /// 
+    /// ```rust
+    /// use ndarray::{Array1, Array2, array};
+    /// use digifi::utilities::{FeatureCollection, TransformationType, PostTransformationFilter};
+    /// 
+    /// let mut fc: FeatureCollection = FeatureCollection::new();
+    /// fc.add_feature(vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0].into_iter(), "x_1").unwrap();
+    /// fc.add_feature(vec![6.0, 5.0, 4.0, 3.0, 2.0, 1.0].into_iter(), "x_2").unwrap();
+    /// 
+    /// let post_transformation_filter: Option<PostTransformationFilter> = Some(PostTransformationFilter::RemoveAllUnprocessable);
+    /// fc.transform_features(vec![TransformationType::Differencing { order: 1 }; 2], post_transformation_filter).unwrap();
+    /// 
+    /// assert_eq!(fc.get_feature_array("x_1").unwrap(), &Array1::from(vec![1.0, 1.0, 1.0, 1.0, 1.0]));
+    /// assert_eq!(fc.get_feature_array("x_2").unwrap(), &Array1::from(vec![-1.0, -1.0, -1.0, -1.0, -1.0]));
+    /// ```
+    pub fn transform_features(&mut self, transformation_types: Vec<TransformationType>, post_transformation_filter: Option<PostTransformationFilter>) -> Result<(), DigiFiError> {
+        self.features = DataTransformations::transformation_multiple(&self.features, &transformation_types, post_transformation_filter)?;
+        if !self.features.is_empty() {
+            self.feature_size = Some(self.features[0].len());
+        }
+        Ok(())
+    }
 }
 
 impl ErrorTitle for FeatureCollection {
@@ -204,7 +242,9 @@ impl ErrorTitle for FeatureCollection {
 #[cfg(test)]
 mod tests {
     use ndarray::{Array1, Array2, array};
-    use crate::utilities::{TEST_ACCURACY, feature_collection::FeatureCollection};
+    use crate::utilities::{
+        TEST_ACCURACY, feature_collection::FeatureCollection, data_transformations::{TransformationType, PostTransformationFilter},
+    };
     use crate::statistics::linear_regression;
 
     #[test]
@@ -241,6 +281,17 @@ mod tests {
         fc.remove_feature("x_1").unwrap();
         assert_eq!(fc.len(), 3);
         assert_eq!(fc.feature_size(), Some(6));
+    }
+
+    #[test]
+    fn unit_test_feature_collection_transform_features () -> () {
+        let mut fc: FeatureCollection = FeatureCollection::new();
+        fc.add_feature(vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0].into_iter(), "x_1").unwrap();
+        fc.add_feature(vec![6.0, 5.0, 4.0, 3.0, 2.0, 1.0].into_iter(), "x_2").unwrap();
+        let post_transformation_filter: Option<PostTransformationFilter> = Some(PostTransformationFilter::RemoveAllUnprocessable);
+        fc.transform_features(vec![TransformationType::Differencing { order: 1 }; 2], post_transformation_filter).unwrap();
+        assert_eq!(fc.get_feature_array("x_1").unwrap(), &Array1::from(vec![1.0, 1.0, 1.0, 1.0, 1.0]));
+        assert_eq!(fc.get_feature_array("x_2").unwrap(), &Array1::from(vec![-1.0, -1.0, -1.0, -1.0, -1.0]));
     }
 
     #[test]
